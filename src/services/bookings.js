@@ -43,7 +43,31 @@ function createBookingsService({ bookings, workstations, now }) {
     return { id: result.id, day, block, workstationId, workstation: workstation.name, lab: workstation.lab };
   }
 
-  return { book };
+  // Only the owner may cancel: a booking that exists but is somebody else's is a 403, not a 404.
+  function cancel(user, id) {
+    requireUser(user);
+    const booking = Number.isInteger(id) ? bookings.findById(id) : undefined;
+    if (!booking) {
+      throw new ServiceError('not_found', 'Няма такава резервация.');
+    }
+    if (booking.user_id !== user.id) {
+      throw new ServiceError('forbidden', 'Можете да отменяте само собствените си резервации.');
+    }
+    bookings.remove(id);
+  }
+
+  function listMine(user) {
+    requireUser(user);
+    return bookings.listUpcomingByUser(user.id, today());
+  }
+
+  // What the booking form offers to choose from.
+  function listWorkstations(user) {
+    requireUser(user);
+    return workstations.listAll();
+  }
+
+  return { book, cancel, listMine, listWorkstations };
 }
 
 module.exports = { createBookingsService, MAX_UPCOMING, BLOCKS };

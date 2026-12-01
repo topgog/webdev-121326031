@@ -117,3 +117,69 @@ test('AC-14 a workstation that does not exist is not_found and no row is added',
   rejects(() => service.book(ana, { workstationId: 9999, day: '2026-12-03', block: 2 }), 'not_found');
   assert.equal(rows(), 0);
 });
+
+test('AC-2 the booking shows up in the student\'s own list, with the workstation and lab', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  assert.deepEqual(service.listMine(ana), [
+    { id: booking.id, day: '2026-12-03', block: 2, workstationId: pcA1, workstation: 'PC-01', lab: 'Лаборатория А' },
+  ]);
+  assert.deepEqual(service.listMine(boris), [], 'and only in hers');
+});
+
+test('AC-2 the list holds today and later, not earlier days', () => {
+  db.prepare('INSERT INTO bookings (user_id, workstation_id, day, block) VALUES (?, ?, ?, ?)').run(ana.id, pcA1, '2026-11-30', 1);
+  service.book(ana, { workstationId: pcA1, day: '2026-12-01', block: 1 });
+  assert.deepEqual(service.listMine(ana).map((b) => b.day), ['2026-12-01']);
+});
+
+test('AC-5 cancelling your own booking removes it from the list and frees the block for others', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  service.cancel(ana, booking.id);
+  assert.deepEqual(service.listMine(ana), []);
+  assert.equal(rows(), 0);
+  service.book(boris, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  assert.equal(rows(), 1);
+});
+
+test('AC-5 a cancelled booking stops counting towards the limit of three', () => {
+  const first = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 1 });
+  for (const block of [2, 3]) service.book(ana, { workstationId: pcA1, day: '2026-12-03', block });
+  service.cancel(ana, first.id);
+  service.book(ana, { workstationId: pcA2, day: '2026-12-03', block: 1 });
+  assert.equal(rows(), 3);
+});
+
+test('AC-6 cancelling somebody else\'s booking is forbidden and the row stays', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  rejects(() => service.cancel(boris, booking.id), 'forbidden');
+  assert.equal(rows(), 1);
+});
+
+test('AC-6 staff have no special right to cancel in this slice: the same 403', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  const staff = { id: data.users.create({ email: 'staff@demo.test', name: 'staff', passwordHash: 'x', role: 'staff' }), email: 'staff@demo.test', name: 'staff', role: 'staff' };
+  rejects(() => service.cancel(staff, booking.id), 'forbidden');
+  assert.equal(rows(), 1);
+});
+
+test('AC-12 a visitor who is not signed in cannot cancel, list or see workstations, and nothing changes', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  rejects(() => service.cancel(null, booking.id), 'unauthenticated');
+  rejects(() => service.listMine(null), 'unauthenticated');
+  rejects(() => service.listWorkstations(null), 'unauthenticated');
+  assert.equal(rows(), 1);
+});
+
+test('AC-14 cancelling a booking that does not exist is not_found, whatever the id looks like', () => {
+  rejects(() => service.cancel(ana, 9999), 'not_found');
+  rejects(() => service.cancel(ana, NaN), 'not_found');
+  rejects(() => service.cancel(ana, 1.5), 'not_found');
+  rejects(() => service.cancel(ana, undefined), 'not_found');
+});
+
+test('a student sees every workstation to choose from, with the lab name, in order', () => {
+  assert.deepEqual(service.listWorkstations(ana), [
+    { id: pcA1, name: 'PC-01', lab: 'Лаборатория А' },
+    { id: pcA2, name: 'PC-02', lab: 'Лаборатория А' },
+  ]);
+});
