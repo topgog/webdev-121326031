@@ -60,6 +60,8 @@ that talks to the database directly is a second, unguarded way into your data: n
 - adding, renaming or removing an MCP tool
 - changing a coverage threshold
 - sending user data to a third-party model
+- running DELETE, DROP or ALTER against the database
+- changing the limit of three upcoming bookings or the block numbers 1-6
 
 ## Never
 - commit secrets, passwords, API keys or an OAuth client secret
