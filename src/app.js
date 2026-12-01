@@ -3,9 +3,12 @@ const { join } = require('node:path');
 const { createData } = require('./data');
 const { createAuthService } = require('./services/auth');
 const { createLabsService } = require('./services/labs');
+const { createBookingsService } = require('./services/bookings');
 const { sessionMiddleware } = require('./routes/session');
 const { authRoutes } = require('./routes/auth');
 const { labsRoutes } = require('./routes/labs');
+const { bookingsRoutes } = require('./routes/bookings');
+const { workstationsRoutes } = require('./routes/workstations');
 const { pageRoutes } = require('./routes/pages');
 const { errorHandler } = require('./routes/errors');
 
@@ -15,6 +18,7 @@ function createApp({ db, now = Date.now, production = false }) {
   const data = createData(db);
   const auth = createAuthService({ users: data.users, sessions: data.sessions, now });
   const labs = createLabsService({ labs: data.labs });
+  const bookings = createBookingsService({ bookings: data.bookings, workstations: data.workstations, now });
 
   const app = express();
   app.disable('x-powered-by');
@@ -35,12 +39,14 @@ function createApp({ db, now = Date.now, production = false }) {
 
   app.use('/api/auth', authRoutes({ auth, secure: production }));
   app.use('/api/labs', labsRoutes({ labs }));
+  app.use('/api/bookings', bookingsRoutes({ bookings }));
+  app.use('/api/workstations', workstationsRoutes({ bookings }));
   app.use(pageRoutes());
 
   app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Няма такава страница.' } }));
   app.use(errorHandler);
 
-  return { app, data, services: { auth, labs } };
+  return { app, data, services: { auth, labs, bookings } };
 }
 
 module.exports = { createApp };

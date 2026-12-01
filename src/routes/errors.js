@@ -5,6 +5,10 @@ const STATUS = {
   invalid_input: 422,
   invalid_credentials: 401,
   unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  slot_taken: 409,
+  limit_reached: 409,
 };
 
 const body = (code, message) => ({ error: { code, message } });
