@@ -12,6 +12,7 @@ function pageRoutes() {
   router.get('/', (req, res) => res.redirect('/labs'));
   router.get('/login', (req, res) => (req.user ? res.redirect('/labs') : send(res, 'login.html')));
   router.get('/labs', (req, res) => (req.user ? send(res, 'labs.html') : res.redirect('/login')));
+  router.get('/bookings', (req, res) => (req.user ? send(res, 'bookings.html') : res.redirect('/login')));
 
   return router;
 }

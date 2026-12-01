@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Моите резервации · Резервация на лаборатории</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <main class="page stack">
+    <header class="page__header">
+      <h1>Моите резервации</h1>
+      <div class="page__user">
+        <a class="button button--quiet" href="/labs">Лаборатории</a>
+        <span id="user" class="muted"></span>
+        <button id="logout" class="button button--quiet" type="button">Изход</button>
+      </div>
+    </header>
+
+    <section class="panel stack" aria-labelledby="new-title">
+      <h2 id="new-title">Нова резервация</h2>
+      <form id="booking-form" class="form-grid" novalidate>
+        <div class="field">
+          <label for="workstation">Работна станция</label>
+          <select id="workstation" name="workstation" required disabled>
+            <option value="">Зареждане…</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="day">Ден</label>
+          <input id="day" name="day" type="date" required>
+        </div>
+        <div class="field">
+          <label for="block">Блок</label>
+          <select id="block" name="block" required>
+            <option value="">Изберете блок</option>
+            <option value="1">Блок 1</option>
+            <option value="2">Блок 2</option>
+            <option value="3">Блок 3</option>
+            <option value="4">Блок 4</option>
+            <option value="5">Блок 5</option>
+            <option value="6">Блок 6</option>
+          </select>
+        </div>
+        <button id="submit" class="button" type="submit">Резервирай</button>
+      </form>
+      <p id="message" hidden></p>
+    </section>
+
+    <section class="stack" aria-labelledby="list-title">
+      <h2 id="list-title">Предстоящи резервации</h2>
+      <div id="bookings-region" aria-live="polite"></div>
+    </section>
+    <noscript><p class="alert alert--error">Страницата изисква включен JavaScript.</p></noscript>
+  </main>
+  <script src="/assets/bookings.js"></script>
+</body>
+</html>

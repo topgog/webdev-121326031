@@ -1,0 +1,35 @@
+// The "My bookings" page: closed to visitors, served to students, with its script.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, addUser, signIn } = require('./helpers');
+
+let t;
+before(async () => {
+  t = await startApp();
+  await addUser(t.data, { email: 'ana@demo.test', password: 'ana-password' });
+});
+after(() => t.close());
+
+test('AC-12 a visitor who opens /bookings without signing in is redirected to /login', async () => {
+  const response = await fetch(`${t.base}/bookings`, { redirect: 'manual' });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/login');
+});
+
+test('a signed-in student gets the page with the form, the list area and the script', async () => {
+  const cookie = await signIn(t.base, 'ana@demo.test', 'ana-password');
+  const response = await fetch(`${t.base}/bookings`, { headers: { Cookie: cookie } });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<html lang="bg">/);
+  assert.match(html, /<title>Моите резервации/);
+  assert.match(html, /<form id="booking-form"/);
+  assert.match(html, /id="bookings-region"/);
+  assert.equal((await fetch(`${t.base}/assets/bookings.js`)).status, 200);
+});
+
+test('the labs page links to the bookings page', async () => {
+  const cookie = await signIn(t.base, 'ana@demo.test', 'ana-password');
+  const html = await (await fetch(`${t.base}/labs`, { headers: { Cookie: cookie } })).text();
+  assert.match(html, /href="\/bookings"/);
+});
