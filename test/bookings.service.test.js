@@ -1,0 +1,119 @@
+// The rules of src/services/bookings.js, on the real data layer with an in-memory database and a fake clock.
+const { test, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { openDatabase } = require('../src/data/db');
+const { createData } = require('../src/data');
+const { createBookingsService } = require('../src/services/bookings');
+
+const clock = { time: Date.UTC(2026, 11, 1, 12, 0, 0) }; // 2026-12-01 14:00 in Sofia
+let db;
+let data;
+let service;
+let ana;
+let boris;
+let pcA1;
+let pcA2;
+
+const student = (id, name) => ({ id, email: `${name}@demo.test`, name, role: 'student' });
+const rows = () => db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n;
+const rejects = (fn, code) => assert.throws(fn, (error) => error.code === code);
+
+beforeEach(() => {
+  clock.time = Date.UTC(2026, 11, 1, 12, 0, 0);
+  db = openDatabase(':memory:');
+  data = createData(db);
+  service = createBookingsService({ bookings: data.bookings, workstations: data.workstations, now: () => clock.time });
+  ana = student(data.users.create({ email: 'ana@demo.test', name: 'ana', passwordHash: 'x', role: 'student' }), 'ana');
+  boris = student(data.users.create({ email: 'boris@demo.test', name: 'boris', passwordHash: 'x', role: 'student' }), 'boris');
+  const lab = data.labs.create('Лаборатория А');
+  pcA1 = data.labs.addWorkstation(lab, 'PC-01');
+  pcA2 = data.labs.addWorkstation(lab, 'PC-02');
+});
+
+test('AC-2 booking a free workstation returns the booking and adds one row to bookings', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  assert.deepEqual(booking, { id: booking.id, day: '2026-12-03', block: 2, workstationId: pcA1, workstation: 'PC-01', lab: 'Лаборатория А' });
+  assert.equal(rows(), 1);
+});
+
+test('AC-3 a slot that is already taken is a slot_taken error that names the workstation, and no row is added', () => {
+  service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  assert.throws(
+    () => service.book(boris, { workstationId: pcA1, day: '2026-12-03', block: 2 }),
+    (error) => error.code === 'slot_taken' && error.message.includes('PC-01'),
+  );
+  assert.equal(rows(), 1);
+});
+
+test('AC-3 the same workstation on another block or day is free', () => {
+  service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  service.book(boris, { workstationId: pcA1, day: '2026-12-03', block: 3 });
+  service.book(boris, { workstationId: pcA1, day: '2026-12-04', block: 2 });
+  assert.equal(rows(), 3);
+});
+
+test('AC-4 a fourth upcoming booking is a limit_reached error and the student keeps three rows', () => {
+  for (const block of [1, 2, 3]) service.book(ana, { workstationId: pcA1, day: '2026-12-03', block });
+  rejects(() => service.book(ana, { workstationId: pcA2, day: '2026-12-05', block: 1 }), 'limit_reached');
+  assert.equal(rows(), 3);
+});
+
+test('AC-4 the limit is per student: another student can still book', () => {
+  for (const block of [1, 2, 3]) service.book(ana, { workstationId: pcA1, day: '2026-12-03', block });
+  service.book(boris, { workstationId: pcA2, day: '2026-12-03', block: 1 });
+  assert.equal(rows(), 4);
+});
+
+test('AC-4 bookings from earlier days do not count as upcoming', () => {
+  for (const block of [1, 2, 3]) {
+    db.prepare('INSERT INTO bookings (user_id, workstation_id, day, block) VALUES (?, ?, ?, ?)').run(ana.id, pcA1, '2026-11-30', block);
+  }
+  service.book(ana, { workstationId: pcA2, day: '2026-12-01', block: 1 });
+  assert.equal(rows(), 4);
+});
+
+test('AC-12 a visitor who is not signed in gets unauthenticated and no row is added', () => {
+  rejects(() => service.book(null, { workstationId: pcA1, day: '2026-12-03', block: 2 }), 'unauthenticated');
+  rejects(() => service.book(undefined, { workstationId: pcA1, day: '2026-12-03', block: 2 }), 'unauthenticated');
+  assert.equal(rows(), 0);
+});
+
+test('AC-13 a day in the past is invalid_input and no row is added', () => {
+  rejects(() => service.book(ana, { workstationId: pcA1, day: '2026-11-30', block: 2 }), 'invalid_input');
+  assert.equal(rows(), 0);
+});
+
+test('AC-13 today is allowed, and "today" is the date in Sofia, not in UTC', () => {
+  service.book(ana, { workstationId: pcA1, day: '2026-12-01', block: 2 });
+  clock.time = Date.UTC(2026, 11, 1, 22, 30, 0); // already 00:30 on 2 December in Sofia
+  rejects(() => service.book(ana, { workstationId: pcA2, day: '2026-12-01', block: 2 }), 'invalid_input');
+  service.book(ana, { workstationId: pcA2, day: '2026-12-02', block: 2 });
+  assert.equal(rows(), 2);
+});
+
+test('AC-13 a block outside 1-6 is invalid_input, and so is a block that is not a whole number', () => {
+  for (const block of [0, 7, -1, 1.5, '2', null, undefined]) {
+    rejects(() => service.book(ana, { workstationId: pcA1, day: '2026-12-03', block }), 'invalid_input');
+  }
+  assert.equal(rows(), 0);
+  for (const block of [1, 6]) service.book(ana, { workstationId: pcA1, day: '2026-12-03', block });
+  assert.equal(rows(), 2);
+});
+
+test('AC-13 a day that is not a real calendar day is invalid_input', () => {
+  for (const day of ['2026-02-30', '2026-13-01', 'tomorrow', '2026-12-3', 20261203, null, undefined]) {
+    rejects(() => service.book(ana, { workstationId: pcA1, day, block: 2 }), 'invalid_input');
+  }
+  assert.equal(rows(), 0);
+});
+
+test('AC-13 a workstation id that is not a whole number is invalid_input', () => {
+  for (const workstationId of ['1', 1.5, null, undefined]) {
+    rejects(() => service.book(ana, { workstationId, day: '2026-12-03', block: 2 }), 'invalid_input');
+  }
+});
+
+test('AC-14 a workstation that does not exist is not_found and no row is added', () => {
+  rejects(() => service.book(ana, { workstationId: 9999, day: '2026-12-03', block: 2 }), 'not_found');
+  assert.equal(rows(), 0);
+});
