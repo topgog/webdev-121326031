@@ -55,6 +55,17 @@ Lab booking.
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
+One request: POST /api/bookings, followed through every layer.
+
+1. Receive: src/app.js mounts the route; sessionMiddleware reads the cookie and finds who the caller is. With no user the request ends with 401.
+2. Route: src/routes/bookings.js calls bookings.book and turns the result into 201 booking and errors into errorHandler .
+3. Service: src/services/bookings.js , function book holds the rules: not_found , limit_reached , slot_taken . It throws ServiceError .
+4. Database: src/data/bookings.js , function insertWithinLimit is where the SQL is written, and the UNIQUE constraint in migrations/002_bookings.sql decides first to arrive wins; the other is rejected.
+5. Back to the client: booking on success, error on failure.
+6. Browser: form.addEventListener makes the REST call; the state lives in region ; the loading, empty and error states are drawn by showLoading, showEmpty, showError .
+MCP: `mcp-server/server.js` currently registers only `find_lecture` and `search_lectures`. Neither tool calls `src/services`; both work directly with data from `lectures.json`. The five tools specified above (`list_free_slots`, `my_bookings`, `book_slot`, `cancel_booking`, and `suggest_slot`) are not yet implemented in the MCP server.
+Mismatch: src/seed.js calls the data layer directly when creating demo users, labs and workstations, where the layering says data access should go through the service layer. (Left as it is because seeding is a development-only initialization task, not a user request.)
+
 
 ## Acceptance criteria
 
