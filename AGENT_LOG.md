@@ -94,3 +94,9 @@ Not built: AC-1's free-slot view, staff cancelling for others, anything about Go
 Decision in review: keep GET /api/workstations.
 
 - Changed in review: nothing in the plan itself. I approved it from Claude's short summary of the plan (rules in the service, 401 and 403 kept apart, one extra endpoint) and decided to keep the 4th endpoint GET /api/workstations, because without it the screen cannot choose a workstation.
+
+## What the agent did that I did not ask for
+
+`test/db.test.js` was updated to expect the new migration `002_bookings.sql` in the migration list. This change is allowed because it reflects the new database schema rather than weakening an existing test to make the build pass.
+src/web/assets/styles.css: The agent added 54 lines of CSS that were not explicitly included in the plan. This is acceptable because styling supports the new booking screen.
+test/bookings.pages.test.js: The agent added 35 lines of page tests that were not explicitly included in the plan. This is acceptable because additional tests improve coverage, provided they do not weaken existing tests.
