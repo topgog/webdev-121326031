@@ -33,3 +33,11 @@ test('the labs page links to the bookings page', async () => {
   const html = await (await fetch(`${t.base}/labs`, { headers: { Cookie: cookie } })).text();
   assert.match(html, /href="\/bookings"/);
 });
+
+test('AC-1 the bookings page has the area for the free-places grid, and its script asks the availability endpoint', async () => {
+  const cookie = await signIn(t.base, 'ana@demo.test', 'ana-password');
+  const html = await (await fetch(`${t.base}/bookings`, { headers: { Cookie: cookie } })).text();
+  assert.match(html, /id="availability-region"/);
+  const script = await (await fetch(`${t.base}/assets/bookings.js`)).text();
+  assert.match(script, /\/api\/availability\?day=/);
+});

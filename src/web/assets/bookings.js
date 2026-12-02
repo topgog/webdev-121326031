@@ -5,6 +5,7 @@ const message = document.getElementById('message');
 const submit = document.getElementById('submit');
 const select = document.getElementById('workstation');
 const dayInput = document.getElementById('day');
+const availability = document.getElementById('availability-region');
 
 const dayFormat = new Intl.DateTimeFormat('bg-BG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -101,7 +102,79 @@ async function cancelBooking(booking, label, button) {
   } catch {
     say('error', 'няма връзка със сървъра. Проверете интернет връзката и опитайте отново.');
   }
-  return loadBookings();
+  return Promise.all([loadBookings(), loadAvailability()]);
+}
+
+function showAvailabilityHint() {
+  availability.replaceChildren(el('p', 'muted', 'Изберете ден, за да видите кои блокове са свободни.'));
+}
+
+// Loading: a grey block of about the final height, so the page does not jump.
+function showAvailabilityLoading() {
+  const status = el('p', 'visually-hidden', 'Зареждане на свободните места…');
+  status.setAttribute('role', 'status');
+  const placeholder = el('div', 'card card--skeleton');
+  placeholder.setAttribute('aria-hidden', 'true');
+  availability.replaceChildren(status, placeholder);
+}
+
+function showAvailabilityError(text) {
+  const box = el('div', 'alert alert--error');
+  box.setAttribute('role', 'alert');
+  const retry = el('button', 'button button--quiet', 'Опитай отново');
+  retry.type = 'button';
+  retry.addEventListener('click', loadAvailability);
+  box.append(el('p', null, `Грешка: ${text}`), retry);
+  availability.replaceChildren(box);
+}
+
+// One row per workstation, one column per block. Free and taken are words, not only colours.
+function showAvailabilityGrid(workstations) {
+  if (workstations.length === 0) {
+    const box = el('div', 'empty stack');
+    box.append(el('h3', null, 'Още няма работни станции'), el('p', 'muted', 'Когато персоналът добави станции, те ще се покажат тук.'));
+    availability.replaceChildren(box);
+    return;
+  }
+  const table = el('table', 'grid');
+  table.append(el('caption', 'visually-hidden', 'Свободни и заети блокове по работни станции'));
+  const head = el('tr');
+  head.append(Object.assign(el('th', null, 'Станция'), { scope: 'col' }));
+  for (const { block } of workstations[0].blocks) head.append(Object.assign(el('th', null, `Блок ${block}`), { scope: 'col' }));
+  const thead = el('thead');
+  thead.append(head);
+  table.append(thead);
+  const body = el('tbody');
+  for (const w of workstations) {
+    const row = el('tr');
+    row.append(Object.assign(el('th', null, `${w.lab} · ${w.workstation}`), { scope: 'row' }));
+    for (const { free } of w.blocks) row.append(el('td', free ? 'cell cell--free' : 'cell cell--taken', free ? 'Свободен' : 'Зает'));
+    body.append(row);
+  }
+  table.append(body);
+  const wrap = el('div', 'table-scroll');
+  wrap.append(table);
+  availability.replaceChildren(wrap);
+}
+
+// Answers can arrive out of order when the day is changed quickly: only the newest one is drawn.
+let availabilityRequest = 0;
+
+async function loadAvailability() {
+  if (!dayInput.value) return showAvailabilityHint();
+  availabilityRequest += 1;
+  const mine = availabilityRequest;
+  showAvailabilityLoading();
+  try {
+    const response = await fetch(`/api/availability?day=${encodeURIComponent(dayInput.value)}`);
+    if (mine !== availabilityRequest) return undefined;
+    if (response.status === 401) return signedOut();
+    if (!response.ok) return showAvailabilityError(await errorText(response));
+    const { workstations } = await response.json();
+    return mine === availabilityRequest ? showAvailabilityGrid(workstations) : undefined;
+  } catch {
+    return mine === availabilityRequest ? showAvailabilityError('няма връзка със сървъра. Проверете интернет връзката.') : undefined;
+  }
 }
 
 async function loadWorkstations() {
@@ -139,9 +212,10 @@ form.addEventListener('submit', async (event) => {
     if (response.ok) {
       const { booking } = await response.json();
       say('success', `резервирахте ${booking.workstation} (${booking.lab}) за ${booking.day}, блок ${booking.block}.`);
-      await loadBookings();
+      await Promise.all([loadBookings(), loadAvailability()]);
     } else {
       say('error', await errorText(response));
+      loadAvailability();
     }
   } catch {
     say('error', 'няма връзка със сървъра. Проверете интернет връзката и опитайте отново.');
@@ -174,6 +248,8 @@ document.getElementById('logout').addEventListener('click', async () => {
 });
 
 dayInput.min = new Date().toLocaleDateString('sv-SE');
+dayInput.addEventListener('change', loadAvailability);
 loadUser();
 loadWorkstations();
 loadBookings();
+loadAvailability();

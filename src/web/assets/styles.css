@@ -299,3 +299,46 @@ h3 {
   align-self: flex-start;
   margin-top: auto;
 }
+
+/* The free-places grid: a table that scrolls sideways inside its own box on a phone. */
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.grid {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+}
+
+.grid th,
+.grid td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+.grid th[scope='row'] {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.grid tbody tr:last-child th,
+.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Free and taken differ by a word and by colour, never colour alone. */
+.cell--free {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.cell--taken {
+  color: var(--color-muted);
+  background: var(--color-bg);
+}
