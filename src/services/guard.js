@@ -6,4 +6,11 @@ function requireUser(user) {
   return user;
 }
 
-module.exports = { requireUser };
+// Staff only: no user is 401, a student is 403. The caller's role is read from the user the session gave, never from the request.
+function requireStaff(user) {
+  requireUser(user);
+  if (user.role !== 'staff') throw new ServiceError('forbidden', 'Само персоналът може да добавя лаборатории и работни станции.');
+  return user;
+}
+
+module.exports = { requireUser, requireStaff };

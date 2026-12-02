@@ -36,3 +36,92 @@ test('a lab with no workstations is listed with 0, and no labs is an empty list'
   data.labs.create('Празна');
   assert.equal(service.listLabs(student)[0].workstations, 0);
 });
+
+// Slice 5: staff add labs and workstations (AC-7).
+const staff = { id: 3, email: 'staff@demo.test', name: 'Служител', role: 'staff' };
+const counts = (data) => ({
+  labs: data.labs.listWithWorkstationCount().length,
+  workstations: data.labs.listWithWorkstationCount().reduce((sum, lab) => sum + lab.workstations, 0),
+});
+
+test('AC-7 staff add a lab, and it is listed with no workstations', () => {
+  const { service } = setup();
+  const lab = service.addLab(staff, { name: 'Лаборатория 1' });
+  assert.deepEqual(lab, { id: lab.id, name: 'Лаборатория 1', workstations: 0 });
+  assert.deepEqual(service.listLabs(staff), [lab]);
+});
+
+test('AC-7 staff add a workstation to a lab, and the lab counts it', () => {
+  const { service } = setup();
+  const lab = service.addLab(staff, { name: 'Лаборатория 1' });
+  const station = service.addWorkstation(staff, lab.id, { name: 'PC-01' });
+  assert.deepEqual(station, { id: station.id, name: 'PC-01', labId: lab.id, lab: 'Лаборатория 1' });
+  assert.equal(service.listLabs(staff)[0].workstations, 1);
+});
+
+test('AC-7 a student is forbidden from adding a lab or a workstation, and nothing changes', () => {
+  const { data, service } = setup();
+  const lab = service.addLab(staff, { name: 'Лаборатория 1' });
+  const before = counts(data);
+  assert.throws(() => service.addLab(student, { name: 'Моя' }), (error) => error.code === 'forbidden');
+  assert.throws(() => service.addWorkstation(student, lab.id, { name: 'PC-01' }), (error) => error.code === 'forbidden');
+  assert.deepEqual(counts(data), before);
+});
+
+test('AC-7 a student is told "forbidden" before anything else: not even a missing lab or a bad name is revealed', () => {
+  const { service } = setup();
+  assert.throws(() => service.addWorkstation(student, 9999, { name: '' }), (error) => error.code === 'forbidden');
+  assert.throws(() => service.addLab(student, { name: '' }), (error) => error.code === 'forbidden');
+});
+
+test('AC-7 a visitor who is not signed in is unauthenticated, and nothing changes', () => {
+  const { data, service } = setup();
+  assert.throws(() => service.addLab(null, { name: 'Моя' }), (error) => error.code === 'unauthenticated');
+  assert.throws(() => service.addWorkstation(undefined, 1, { name: 'PC-01' }), (error) => error.code === 'unauthenticated');
+  assert.deepEqual(counts(data), { labs: 0, workstations: 0 });
+});
+
+test('AC-7 a name is text of 1 to 60 characters once trimmed; a longer, empty or non-text name is invalid_input', () => {
+  const { data, service } = setup();
+  const lab = service.addLab(staff, { name: '  Лаборатория 1  ' });
+  assert.equal(lab.name, 'Лаборатория 1');
+  for (const name of ['', '   ', 'x'.repeat(61), undefined, null, 7, ['a'], { a: 1 }]) {
+    assert.throws(() => service.addLab(staff, { name }), (error) => error.code === 'invalid_input', JSON.stringify(name));
+    assert.throws(() => service.addWorkstation(staff, lab.id, { name }), (error) => error.code === 'invalid_input', JSON.stringify(name));
+  }
+  assert.throws(() => service.addLab(staff), (error) => error.code === 'invalid_input');
+  assert.throws(() => service.addWorkstation(staff, lab.id), (error) => error.code === 'invalid_input');
+  assert.deepEqual(counts(data), { labs: 1, workstations: 0 });
+  assert.doesNotThrow(() => service.addWorkstation(staff, lab.id, { name: 'x'.repeat(60) }));
+});
+
+test('AC-7 a lab name that is taken is invalid_input and names the lab; no second row', () => {
+  const { data, service } = setup();
+  service.addLab(staff, { name: 'Лаборатория 1' });
+  assert.throws(
+    () => service.addLab(staff, { name: ' Лаборатория 1 ' }),
+    (error) => error.code === 'invalid_input' && error.message.includes('Лаборатория 1'),
+  );
+  assert.equal(counts(data).labs, 1);
+});
+
+test('AC-7 a workstation name is taken only inside its own lab', () => {
+  const { data, service } = setup();
+  const one = service.addLab(staff, { name: 'Лаборатория 1' });
+  const two = service.addLab(staff, { name: 'Лаборатория 2' });
+  service.addWorkstation(staff, one.id, { name: 'PC-01' });
+  assert.throws(
+    () => service.addWorkstation(staff, one.id, { name: 'PC-01' }),
+    (error) => error.code === 'invalid_input' && error.message.includes('Лаборатория 1'),
+  );
+  assert.doesNotThrow(() => service.addWorkstation(staff, two.id, { name: 'PC-01' }));
+  assert.equal(counts(data).workstations, 2);
+});
+
+test('AC-7 a lab that does not exist, or an id that is not a whole number, is not_found', () => {
+  const { data, service } = setup();
+  for (const id of [9999, 0, -1, 1.5, NaN, '1', undefined, null]) {
+    assert.throws(() => service.addWorkstation(staff, id, { name: 'PC-01' }), (error) => error.code === 'not_found', String(id));
+  }
+  assert.deepEqual(counts(data), { labs: 0, workstations: 0 });
+});
