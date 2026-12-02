@@ -4,6 +4,8 @@ const path = require('node:path');
 
 // The lectures, read once when the server starts.
 const lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
+const { createProjectTools } = require('./tools');
+const project = createProjectTools();
 
 // A tool result: one text part, and whether the tool failed.
 function textResult(id, text, isError) {
@@ -54,7 +56,7 @@ function handle(msg) {
     return null; // a notification: it has no id and gets no reply
   }
   if (msg.method === 'tools/list') {
-    return { jsonrpc: '2.0', id: msg.id, result: { tools: tools } };
+    return { jsonrpc: '2.0', id: msg.id, result: { tools: tools.concat(project.definitions) }};
   }
   if (msg.method === 'tools/call') {
     const name = msg.params.name;
@@ -75,6 +77,8 @@ function handle(msg) {
         : 'No lecture matches "' + args.keyword + '".';
       return textResult(msg.id, text, false);
     }
+    const projectResult = project.call(name, args);
+if (projectResult) return textResult(msg.id, projectResult.text, projectResult.isError);
     // A tool we never offered: the message itself is wrong, so it is a protocol error.
     return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: 'Unknown tool: ' + name } };
   }
