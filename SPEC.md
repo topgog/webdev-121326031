@@ -95,6 +95,12 @@ Mismatch: src/seed.js calls the data layer directly when creating demo users, la
 
 - [AC-15] Заявка за свободни работни станции без влизане в системата получава 401, а заявка от влязъл студент за невалиден ден или ден в миналото получава 422. И в двата случая таблицата bookings остава непроменена.
 
+### Slice 4: suggestion from the model
+
+- [AC-16] Заявка за предложение без влизане получава 401, а заявка с празно или твърде дълго изречение или невалиден ден получава 422. Таблицата `bookings` остава непроменена.
+- [AC-17] При грешка на модела или предложение за заета станция студентът получава най-ранния свободен блок като резервен вариант, ясно обозначен като такъв, ако има свободни места.
+- [AC-18] След получаване на предложение и преди студентът да го потвърди, в таблицата `bookings` не се добавя нов ред.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -109,6 +115,9 @@ Mismatch: src/seed.js calls the data layer directly when creating demo users, la
 | AC-13 |  |
 | AC-14 |  |
 | AC-15 |  |
+| AC-16 |  |
+| AC-17 |  |
+| AC-18 |  |
 
 ## Spec vs result
 
