@@ -95,8 +95,56 @@ Decision in review: keep GET /api/workstations.
 
 - Changed in review: nothing in the plan itself. I approved it from Claude's short summary of the plan (rules in the service, 401 and 403 kept apart, one extra endpoint) and decided to keep the 4th endpoint GET /api/workstations, because without it the screen cannot choose a workstation.
 
+## 2026-12-02 · MCP tools: my_bookings, book_slot, cancel_booking
+- Goal: give my MCP server three project tools that use the same services as the HTTP API, so AC-2 to AC-6 and AC-12 to AC-14 hold through the tools too
+- Plan (approved before the code): `mcp-server/tools.js` holds the definitions and one handler per tool; every call signs in with the session token in `MCP_TOKEN` and then calls `bookings.book`, `listMine` or `cancel`; no SQL and no rule in `mcp-server/`; `server.js` only passes `tools/list` and `tools/call` on; tests in `test/mcp.tools.test.js`
+- Delegated: the plan, `mcp-server/tools.js` and `test/mcp.tools.test.js`, written by Claude (a chat assistant, because Gemini CLI's free tier is rate-limited); for `mcp-server/server.js`, the protocol code, Claude only described the edits and I typed them
+- Checkpoints: I approved the plan before the code and read the diff; `npm test`, `node mcp-server/check.mjs` (12/12) and `node checks/ex3.mjs` (13/18 after this step)
+- Went wrong: my edit of the `tools/list` line in `server.js` missed a `}` and a `;`, Claude noticed it in the lines I pasted and I fixed it; one of Claude's tests ("nothing free") needed twelve bookings, but a student may hold only three, so it was replaced by a database with no workstations
+- Changed by hand: the edits in `mcp-server/server.js`; I applied the patch with `git am` and pushed, so the commits have Claude as author and me as committer
+
+## 2026-12-02 · Slice 3: free workstations (AC-15)
+- Goal: a student picks a day and sees which blocks of which workstation are free; the same list as an MCP tool
+- Plan (approved before the code): `takenOn(day)` in the data layer; `listFree(user, day)` in the service (no user 401, bad or past day 422); `GET /api/availability?day=`; a free-places table on the bookings page that refreshes after a booking or a cancel; the MCP tool `list_free_slots` over the same service function
+- Delegated: the plan and all the code and tests, written by Claude; I wrote AC-15 and the Slice 3 heading in SPEC.md myself
+- Checkpoints: I approved the plan before the code; `npm test` (117 passed), `node checks/ex2.mjs` (32/32 with AC-15); I checked in the browser: sign in, the labs, the table, a booking, a cancel, the list
+- Went wrong: Claude's page code had a bug (`table.append(el('thead')).lastChild` returns nothing); the unit tests do not run browser JavaScript, so only a run in a real browser found it, and it was fixed before the patch reached me; I put the Slice 3 heading and AC-15 under the Traceability table in SPEC.md and Claude assembled a corrected file from my text
+- Changed by hand: AC-15 and the Slice 3 heading in SPEC.md; I applied the patch with `git am` and pushed
+
+## 2026-12-02 · Slice 4: a suggestion from the model (AC-16, AC-17, AC-18)
+- Goal: the student writes a sentence, the app suggests one free workstation and block, and nothing is booked until the student confirms
+- Plan (approved before the code): `src/services/suggest.js` is the only file that names Gemini; the service sends the sentence, the day and the free slots only (no name, email or id of the student); the answer is used only when it is exactly one of the free slots; with no key, a timeout of 5 seconds, a 429 or a bad answer, the earliest free block answers and the page says it is the fallback; `POST /api/suggestions`; a panel on the bookings page whose confirm button sends the ordinary booking request
+- Delegated: the plan and all the code and tests, written by Claude; I wrote AC-16 to AC-18 and the Slice 4 heading in SPEC.md myself (commit 469295d)
+- Checkpoints: I approved the plan before the code (sending data to a third-party model is on my always-ask list: only the sentence, the day and the free slots go out); `npm test` (146 passed), `node checks/ex3.mjs` (17/18); Claude ran the page in a real browser (a model answer, a 429, a taken slot) and broke the code on purpose nine times to see that the tests fail
+- Went wrong: the page test counted both the GET and the POST of `/api/bookings` and was fixed; a JSON body of `null` gives 400, not 422, and the test was changed to say what really happens; the MCP tool `suggest_slot` is not built, because it is asynchronous and needs changes in `server.js`, so SPEC.md still lists a tool that does not exist yet; the model has never been called for real: there is no key yet and every test uses a fake client
+- Changed by hand: AC-16 to AC-18 and the Slice 4 heading in SPEC.md; I applied the patch with `git am` and pushed
+
+## 2026-12-02 · Slice 5: staff add labs and workstations (AC-7)
+- Goal: staff add a lab and a workstation; a student has no button and gets 403 if the request is sent
+- Plan (approved before the code): `requireStaff` in the guard (no user 401, a student 403, checked before anything else); `addLab` and `addWorkstation` in the labs service (name of 1 to 60 characters, a taken name and an unknown lab are refused); `POST /api/labs` and `POST /api/labs/:id/workstations`; the forms on `/labs` built by the script only for staff; no new MCP tool and no migration
+- Delegated: the plan and all the code and tests, written by Claude
+- Checkpoints: I approved the plan before the code; `npm test` (168 passed), `node checks/ex3.mjs` (17/18, only AC-8 left); Claude ran the page in a real browser with a staff and a student account (the student sees no form and a hand-made request gets 403) and broke the code on purpose ten times
+- Went wrong: nothing broke in this step that I know of
+- Changed by hand: I applied the patch with `git am` and pushed
+
+## 2026-12-02 · Slice 6: sign in with Google (AC-8)
+- Goal: a user who registered with a password and then signs in with Google with the same verified email gets the same account, and `users` gets no second row
+- Plan (approved before the code, because it changes an authentication rule, which is on my always-ask list): migration `003_identities.sql`; `signInWithProvider` in the auth service (a known Google account signs in; a new one is linked by the verified email; an unverified or unknown email is refused and no account is created); `src/services/google.js` with the authorization code flow, `state` and PKCE and no new package; `GET /api/auth/google` and `/api/auth/google/callback`; a Google link on `/login`; tests with a fake Google
+- Delegated: the plan and all the code and tests, written by Claude; the choice to refuse an unknown email instead of creating an account was Claude's, and I accepted it in the plan
+- Checkpoints: I approved the plan before the code; `npm test` (203 passed), `node checks/ex3.mjs` (18/18); Claude ran the whole trip in a real browser with a fake Google and broke the code on purpose 18 times
+- Went wrong: Claude's first data test failed (a row from SQLite has no prototype, so it differs from a plain object) and the code was changed to return a plain object; a timeout test hung because the timer of `AbortSignal.timeout` does not keep Node running when the fake fetch has no socket, and the test was fixed; Claude changed an existing test, `test/db.test.js`, because a new migration exists (the list of migrations and the count 2 became 3); real Google has not been tried, there is no OAuth client yet and every test uses a fake one
+- Changed by hand: I applied the patch with `git am` and pushed
+
 ## What the agent did that I did not ask for
 
 `test/db.test.js` was updated to expect the new migration `002_bookings.sql` in the migration list. This change is allowed because it reflects the new database schema rather than weakening an existing test to make the build pass.
 src/web/assets/styles.css: The agent added 54 lines of CSS that were not explicitly included in the plan. This is acceptable because styling supports the new booking screen.
 test/bookings.pages.test.js: The agent added 35 lines of page tests that were not explicitly included in the plan. This is acceptable because additional tests improve coverage, provided they do not weaken existing tests.
+- Slice 4: a limit of 300 characters for the sentence and a 404 with a sentence when no place is free; neither is in AC-16 to AC-18
+- Slice 4: the booking request on the bookings page was moved into one function, `reserve()`, shared by the form and the confirm button
+- Slice 5: `labs.create` and `labs.addWorkstation` in the data layer now return `null` instead of throwing when a name is taken; `src/seed.js` and tests use them too
+- Slice 5: a taken lab or workstation name answers 422, not 409; the name rules (1 to 60 characters, spaces trimmed) are Claude's
+- Slice 6: an unknown Google email is refused and no account is created (Claude's choice, approved in the plan)
+- Slice 6: the existing test `test/db.test.js` now expects `003_identities.sql` and 3 migrations
+- Slice 6: new codes in the status map of `src/routes/errors.js`, `readCookie` exported from `src/routes/session.js`, and `a.button` in `styles.css` now centers its text, which also touches the existing link buttons
+- Slices 4 and 6: `createApp` and `startApp` in `test/helpers.js` take new parameters (`suggestClient`, `googleClient`) so that no test reaches a provider
