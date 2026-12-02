@@ -3,10 +3,10 @@ const { openDatabase } = require('../src/data/db');
 const { createApp } = require('../src/app');
 const { hashPassword } = require('../src/services/password');
 
-async function startApp({ production = false, suggestClient = null } = {}) {
+async function startApp({ production = false, suggestClient = null, googleClient = null } = {}) {
   const db = openDatabase(':memory:');
   const clock = { time: Date.UTC(2026, 10, 19, 12, 0, 0) };
-  const built = createApp({ db, now: () => clock.time, production, suggestClient });
+  const built = createApp({ db, now: () => clock.time, production, suggestClient, googleClient });
   const server = await new Promise((resolve) => {
     const s = built.app.listen(0, '127.0.0.1', () => resolve(s));
   });

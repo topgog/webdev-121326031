@@ -22,4 +22,4 @@ function cookieOptions({ secure, expiresAt }) {
   return { httpOnly: true, sameSite: 'lax', secure, path: '/', ...(expiresAt ? { expires: new Date(expiresAt) } : {}) };
 }
 
-module.exports = { COOKIE, sessionMiddleware, cookieOptions };
+module.exports = { COOKIE, readCookie, sessionMiddleware, cookieOptions };
