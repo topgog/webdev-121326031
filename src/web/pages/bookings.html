@@ -47,6 +47,19 @@
       <p id="message" hidden></p>
     </section>
 
+    <section class="panel stack" aria-labelledby="suggest-title">
+      <h2 id="suggest-title">Предложение</h2>
+      <p class="muted">Опишете какво търсите. Предложението е за деня, избран във формата по-горе, и нищо не се резервира, докато не потвърдите.</p>
+      <form id="suggest-form" class="form-grid form-grid--suggest" novalidate>
+        <div class="field">
+          <label for="sentence">Какво търсите</label>
+          <input id="sentence" name="sentence" type="text" maxlength="300" placeholder="например: тиха машина, следобед" autocomplete="off" required>
+        </div>
+        <button id="suggest-submit" class="button" type="submit">Предложи</button>
+      </form>
+      <div id="suggestion-region" aria-live="polite"></div>
+    </section>
+
     <section class="stack" aria-labelledby="free-title">
       <h2 id="free-title">Свободни места за деня</h2>
       <div id="availability-region" aria-live="polite"></div>

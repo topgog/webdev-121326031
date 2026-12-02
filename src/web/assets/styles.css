@@ -342,3 +342,14 @@ h3 {
   color: var(--color-muted);
   background: var(--color-bg);
 }
+
+/* The suggestion form: one wide field and its button. */
+.form-grid--suggest {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 48rem) {
+  .form-grid--suggest {
+    grid-template-columns: 1fr auto;
+  }
+}

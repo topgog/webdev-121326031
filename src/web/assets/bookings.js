@@ -6,6 +6,10 @@ const submit = document.getElementById('submit');
 const select = document.getElementById('workstation');
 const dayInput = document.getElementById('day');
 const availability = document.getElementById('availability-region');
+const suggestForm = document.getElementById('suggest-form');
+const sentenceInput = document.getElementById('sentence');
+const suggestSubmit = document.getElementById('suggest-submit');
+const suggestionRegion = document.getElementById('suggestion-region');
 
 const dayFormat = new Intl.DateTimeFormat('bg-BG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -193,6 +197,33 @@ async function loadWorkstations() {
   return undefined;
 }
 
+// Sends one booking request and says what happened. The form and "confirm the suggestion" both use it.
+// Returns true when the booking was made.
+async function reserve(workstationId, day, block) {
+  try {
+    const response = await fetch('/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workstationId, day, block }),
+    });
+    if (response.status === 401) {
+      signedOut();
+      return false;
+    }
+    if (response.ok) {
+      const { booking } = await response.json();
+      say('success', `резервирахте ${booking.workstation} (${booking.lab}) за ${booking.day}, блок ${booking.block}.`);
+      await Promise.all([loadBookings(), loadAvailability()]);
+      return true;
+    }
+    say('error', await errorText(response));
+    loadAvailability(); // the grid may be out of date: that is often why the booking was refused
+  } catch {
+    say('error', 'няма връзка със сървъра. Проверете интернет връзката и опитайте отново.');
+  }
+  return false;
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   message.hidden = true;
@@ -202,26 +233,85 @@ form.addEventListener('submit', async (event) => {
   }
   submit.disabled = true;
   submit.textContent = 'Резервиране…';
-  try {
-    const response = await fetch('/api/bookings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ workstationId: Number(select.value), day: dayInput.value, block: Number(form.block.value) }),
-    });
-    if (response.status === 401) return signedOut();
-    if (response.ok) {
-      const { booking } = await response.json();
-      say('success', `резервирахте ${booking.workstation} (${booking.lab}) за ${booking.day}, блок ${booking.block}.`);
-      await Promise.all([loadBookings(), loadAvailability()]);
-    } else {
-      say('error', await errorText(response));
-      loadAvailability();
-    }
-  } catch {
-    say('error', 'няма връзка със сървъра. Проверете интернет връзката и опитайте отново.');
-  }
+  await reserve(Number(select.value), dayInput.value, Number(form.block.value));
   submit.disabled = false;
   submit.textContent = 'Резервирай';
+});
+
+// Why the rule answered instead of the model: said to the student in plain words.
+const FALLBACK_REASONS = {
+  no_key: 'моделът не е настроен',
+  timeout: 'моделът не отговори навреме',
+  rate_limited: 'моделът е претоварен в момента',
+  provider_error: 'моделът не е достъпен в момента',
+  invalid_answer: 'моделът предложи място, което не може да се ползва',
+};
+
+function showSuggestionLoading() {
+  const status = el('p', 'visually-hidden', 'Търсене на предложение…');
+  status.setAttribute('role', 'status');
+  const placeholder = el('div', 'card card--skeleton');
+  placeholder.setAttribute('aria-hidden', 'true');
+  suggestionRegion.replaceChildren(status, placeholder);
+}
+
+function showSuggestionError(text) {
+  const box = el('div', 'alert alert--error');
+  box.setAttribute('role', 'alert');
+  box.append(el('p', null, `Грешка: ${text}`));
+  suggestionRegion.replaceChildren(box);
+}
+
+// The suggestion, where it came from, and a button: nothing is booked until the student presses it.
+function showSuggestion({ suggestion, source, reason }) {
+  const box = el('div', 'card');
+  const when = `${dayFormat.format(new Date(`${suggestion.day}T12:00:00`))}, блок ${suggestion.block}`;
+  box.append(el('h3', null, `${suggestion.lab} · ${suggestion.workstation}`), el('p', null, when));
+  box.append(
+    el('p', 'muted', source === 'model'
+      ? 'Предложено от модела.'
+      : `Резервен вариант: най-ранният свободен блок (${FALLBACK_REASONS[reason] ?? FALLBACK_REASONS.provider_error}).`),
+  );
+  const confirm = el('button', 'button', 'Потвърди и резервирай');
+  confirm.type = 'button';
+  confirm.addEventListener('click', async () => {
+    confirm.disabled = true;
+    confirm.textContent = 'Резервиране…';
+    message.hidden = true;
+    const done = await reserve(suggestion.workstationId, suggestion.day, suggestion.block);
+    if (done) {
+      suggestionRegion.replaceChildren();
+    } else {
+      confirm.disabled = false;
+      confirm.textContent = 'Потвърди и резервирай';
+    }
+  });
+  box.append(confirm);
+  suggestionRegion.replaceChildren(box);
+}
+
+suggestForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message.hidden = true;
+  if (!dayInput.value) return showSuggestionError('изберете ден във формата по-горе.');
+  if (!sentenceInput.value.trim()) return showSuggestionError('опишете с няколко думи какво търсите.');
+  suggestSubmit.disabled = true;
+  suggestSubmit.textContent = 'Търсене…';
+  showSuggestionLoading();
+  try {
+    const response = await fetch('/api/suggestions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentence: sentenceInput.value, day: dayInput.value }),
+    });
+    if (response.status === 401) return signedOut();
+    if (response.ok) showSuggestion(await response.json());
+    else showSuggestionError(await errorText(response));
+  } catch {
+    showSuggestionError('няма връзка със сървъра. Проверете интернет връзката и опитайте отново.');
+  }
+  suggestSubmit.disabled = false;
+  suggestSubmit.textContent = 'Предложи';
   return undefined;
 });
 

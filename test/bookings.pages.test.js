@@ -41,3 +41,13 @@ test('AC-1 the bookings page has the area for the free-places grid, and its scri
   const script = await (await fetch(`${t.base}/assets/bookings.js`)).text();
   assert.match(script, /\/api\/availability\?day=/);
 });
+
+test('AC-18 the bookings page has the suggestion form and area, and its script books only through the booking request', async () => {
+  const cookie = await signIn(t.base, 'ana@demo.test', 'ana-password');
+  const html = await (await fetch(`${t.base}/bookings`, { headers: { Cookie: cookie } })).text();
+  assert.match(html, /<form id="suggest-form"/);
+  assert.match(html, /id="suggestion-region"/);
+  const script = await (await fetch(`${t.base}/assets/bookings.js`)).text();
+  assert.match(script, /\/api\/suggestions/);
+  assert.equal((script.match(/fetch\('\/api\/bookings', \{/g) ?? []).length, 1, 'one POST of a booking, shared by the form and the confirm button');
+});
