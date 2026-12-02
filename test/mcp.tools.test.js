@@ -41,7 +41,7 @@ const rows = () => db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n;
 const book = (workstationId, day, block) => tools.call('book_slot', { workstationId, day, block });
 
 test('every project tool has a description and an input schema', () => {
-  assert.deepEqual(tools.definitions.map((d) => d.name), ['my_bookings', 'book_slot', 'cancel_booking']);
+  assert.deepEqual(tools.definitions.map((d) => d.name), ['list_free_slots', 'my_bookings', 'book_slot', 'cancel_booking']);
   for (const definition of tools.definitions) {
     assert.ok(definition.description.length > 40, `${definition.name} needs a description a model can choose by`);
     assert.equal(definition.inputSchema.type, 'object');
@@ -63,6 +63,41 @@ test('AC-2 MCP: book_slot books a free workstation, my_bookings lists it, and a 
   const listed = tools.call('my_bookings');
   assert.equal(listed.isError, false);
   assert.match(listed.text, /2026-11-20, блок 2, PC-01 \(Лаборатория А\)/);
+});
+
+test('AC-1 MCP: list_free_slots shows the free blocks of every workstation with the id book_slot needs, and drops a booked one', () => {
+  const empty = tools.call('list_free_slots', { day: '2026-11-20' });
+  assert.equal(empty.isError, false);
+  assert.match(empty.text, new RegExp(`PC-01 \\(Лаборатория А\\), id ${pc1}: свободни блокове 1, 2, 3, 4, 5, 6`));
+  assert.match(empty.text, new RegExp(`PC-02 \\(Лаборатория А\\), id ${pc2}: свободни блокове 1, 2, 3, 4, 5, 6`));
+
+  book(pc1, '2026-11-20', 2);
+  current = token.boris;
+  const after = tools.call('list_free_slots', { day: '2026-11-20' });
+  assert.match(after.text, new RegExp(`id ${pc1}: свободни блокове 1, 3, 4, 5, 6`));
+  assert.match(after.text, new RegExp(`id ${pc2}: свободни блокове 1, 2, 3, 4, 5, 6`));
+});
+
+test('AC-1 MCP: when there is nothing to book the answer says so instead of an empty reply', async () => {
+  // A student may hold three bookings, so a full day cannot be built with two students: use a database with no workstations.
+  const built = createApp({ db: openDatabase(':memory:'), now: () => Date.UTC(2026, 10, 19, 12, 0, 0) });
+  await addUser(built.data, { email: 'eva@demo.test', password: 'eva-password', name: 'Ева' });
+  const { token: evaToken } = await built.services.auth.login('eva@demo.test', 'eva-password');
+  const bare = createProjectTools({ loadServices: () => built.services, getToken: () => evaToken });
+  assert.deepEqual(bare.call('list_free_slots', { day: '2026-11-20' }), { text: 'Няма свободни места за 2026-11-20.', isError: false });
+});
+
+test('AC-15 MCP: list_free_slots without a token is refused, and a bad or past day is refused, with nothing changed', () => {
+  current = undefined;
+  const anonymous = tools.call('list_free_slots', { day: '2026-11-20' });
+  assert.equal(anonymous.isError, true);
+  assert.match(anonymous.text, /Влезте/);
+
+  current = token.ana;
+  for (const day of [undefined, '2026-13-01', 'tomorrow', '2026-11-18']) {
+    assert.equal(tools.call('list_free_slots', { day }).isError, true);
+  }
+  assert.equal(rows(), 0);
 });
 
 test('MCP: my_bookings says so when there is nothing booked', () => {
