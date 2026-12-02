@@ -9,6 +9,7 @@ const { authRoutes } = require('./routes/auth');
 const { labsRoutes } = require('./routes/labs');
 const { bookingsRoutes } = require('./routes/bookings');
 const { workstationsRoutes } = require('./routes/workstations');
+const { availabilityRoutes } = require('./routes/availability');
 const { pageRoutes } = require('./routes/pages');
 const { errorHandler } = require('./routes/errors');
 
@@ -41,6 +42,7 @@ function createApp({ db, now = Date.now, production = false }) {
   app.use('/api/labs', labsRoutes({ labs }));
   app.use('/api/bookings', bookingsRoutes({ bookings }));
   app.use('/api/workstations', workstationsRoutes({ bookings }));
+  app.use('/api/availability', availabilityRoutes({ bookings }));
   app.use(pageRoutes());
 
   app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Няма такава страница.' } }));

@@ -8,6 +8,7 @@ function createBookingsData(db) {
     WHERE b.user_id = ? AND b.day >= ?
     ORDER BY b.day, b.block, l.name, w.name`);
   const countUpcoming = db.prepare('SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND day >= ?');
+  const takenOnDay = db.prepare('SELECT workstation_id, block FROM bookings WHERE day = ?');
   const insert = db.prepare(`
     INSERT INTO bookings (user_id, workstation_id, day, block) VALUES (?, ?, ?, ?)
     ON CONFLICT (workstation_id, day, block) DO NOTHING`);
@@ -29,6 +30,9 @@ function createBookingsData(db) {
         workstation: row.workstation,
         lab: row.lab,
       })),
+
+    // Every workstation-and-block pair that is taken on one day, for everybody. The service turns it into a grid.
+    takenOn: (day) => takenOnDay.all(day).map((row) => ({ workstationId: row.workstation_id, block: row.block })),
 
     // One transaction: count the user's upcoming rows, then insert. The limit is decided by the
     // service and passed in. A slot that is already taken is refused by the UNIQUE constraint:

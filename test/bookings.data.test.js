@@ -107,3 +107,15 @@ test('workstations: findById names the lab, listAll is ordered by lab then name,
   assert.equal(data.workstations.findById(9999), undefined);
   assert.deepEqual(data.workstations.listAll().map((w) => `${w.lab}/${w.name}`), ['Лаборатория А/PC-01', 'Лаборатория А/PC-02', 'Лаборатория Б/PC-01']);
 });
+
+test('AC-1 takenOn lists the taken workstation-and-block pairs of one day, for everybody, and nothing from other days', () => {
+  book(ana, pcA1, '2026-12-03', 2);
+  book(boris, pcB1, '2026-12-03', 5);
+  book(ana, pcA2, '2026-12-04', 1);
+  const byBlock = (a, b) => a.block - b.block;
+  assert.deepEqual(data.bookings.takenOn('2026-12-03').sort(byBlock), [
+    { workstationId: pcA1, block: 2 },
+    { workstationId: pcB1, block: 5 },
+  ]);
+  assert.deepEqual(data.bookings.takenOn('2026-12-09'), []);
+});

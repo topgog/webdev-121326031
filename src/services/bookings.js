@@ -67,7 +67,25 @@ function createBookingsService({ bookings, workstations, now }) {
     return workstations.listAll();
   }
 
-  return { book, cancel, listMine, listWorkstations };
+  // For one day: every workstation with its blocks 1 to BLOCKS, each free or taken.
+  function listFree(user, day) {
+    requireUser(user);
+    if (typeof day !== 'string' || !isRealDay(day)) {
+      throw new ServiceError('invalid_input', 'Изберете ден във формат ГГГГ-ММ-ДД.');
+    }
+    if (day < today()) {
+      throw new ServiceError('invalid_input', 'Не може да се гледа за ден в миналото.');
+    }
+    const taken = new Set(bookings.takenOn(day).map((t) => `${t.workstationId}:${t.block}`));
+    return workstations.listAll().map((w) => ({
+      workstationId: w.id,
+      workstation: w.name,
+      lab: w.lab,
+      blocks: Array.from({ length: BLOCKS }, (_, i) => ({ block: i + 1, free: !taken.has(`${w.id}:${i + 1}`) })),
+    }));
+  }
+
+  return { book, cancel, listMine, listWorkstations, listFree };
 }
 
 module.exports = { createBookingsService, MAX_UPCOMING, BLOCKS };

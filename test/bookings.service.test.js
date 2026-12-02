@@ -183,3 +183,50 @@ test('a student sees every workstation to choose from, with the lab name, in ord
     { id: pcA2, name: 'PC-02', lab: 'Лаборатория А' },
   ]);
 });
+
+const blocksOf = (grid, workstationId) => grid.find((w) => w.workstationId === workstationId).blocks;
+const takenBlocks = (grid, workstationId) => blocksOf(grid, workstationId).filter((b) => !b.free).map((b) => b.block);
+
+test('AC-1 an empty day shows every workstation with blocks 1 to 6, all free, in the order of the workstation list', () => {
+  const grid = service.listFree(ana, '2026-12-03');
+  assert.deepEqual(grid.map((w) => [w.workstationId, w.workstation, w.lab]), [
+    [pcA1, 'PC-01', 'Лаборатория А'],
+    [pcA2, 'PC-02', 'Лаборатория А'],
+  ]);
+  for (const w of grid) {
+    assert.deepEqual(w.blocks, [1, 2, 3, 4, 5, 6].map((block) => ({ block, free: true })));
+  }
+});
+
+test('AC-1 a booked block is taken for every student, and only that workstation, block and day', () => {
+  service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+
+  const seenByBoris = service.listFree(boris, '2026-12-03');
+  assert.deepEqual(takenBlocks(seenByBoris, pcA1), [2]);
+  assert.deepEqual(takenBlocks(seenByBoris, pcA2), []);
+  assert.deepEqual(takenBlocks(service.listFree(boris, '2026-12-04'), pcA1), []);
+});
+
+test('AC-1 a cancelled booking is free again in the grid', () => {
+  const booking = service.book(ana, { workstationId: pcA1, day: '2026-12-03', block: 2 });
+  service.cancel(ana, booking.id);
+  assert.deepEqual(takenBlocks(service.listFree(boris, '2026-12-03'), pcA1), []);
+});
+
+test('AC-15 without a signed-in student the grid is unauthenticated, and nothing changes', () => {
+  rejects(() => service.listFree(null, '2026-12-03'), 'unauthenticated');
+  rejects(() => service.listFree(undefined, 'not even a day'), 'unauthenticated');
+  assert.equal(rows(), 0);
+});
+
+test('AC-15 a day that is missing, not text, or not a real calendar day is invalid_input', () => {
+  for (const day of [undefined, null, '', 20261203, ['2026-12-03'], '03.12.2026', '2026-02-30', '2026-13-01', '2026-12-3']) {
+    rejects(() => service.listFree(ana, day), 'invalid_input');
+  }
+  assert.equal(rows(), 0);
+});
+
+test('AC-15 a day in the past is invalid_input, and today is still shown', () => {
+  rejects(() => service.listFree(ana, '2026-11-30'), 'invalid_input');
+  assert.equal(service.listFree(ana, '2026-12-01').length, 2);
+});
