@@ -353,3 +353,22 @@ h3 {
     grid-template-columns: 1fr auto;
   }
 }
+
+/* Staff forms on the labs page: one field and its button, or two fields and the button. */
+.form-grid--staff {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 48rem) {
+  .form-grid--staff {
+    grid-template-columns: 1fr auto;
+  }
+
+  .form-grid--staff-3 {
+    grid-template-columns: 1fr 1fr auto;
+  }
+}
+
+#staff-region:not(:empty) {
+  margin-bottom: var(--space-4);
+}
