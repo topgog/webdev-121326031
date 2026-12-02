@@ -1,5 +1,6 @@
 const { createUsersData } = require('./users');
 const { createSessionsData } = require('./sessions');
+const { createIdentitiesData } = require('./identities');
 const { createLabsData } = require('./labs');
 const { createWorkstationsData } = require('./workstations');
 const { createBookingsData } = require('./bookings');
@@ -9,6 +10,7 @@ function createData(db) {
   return {
     users: createUsersData(db),
     sessions: createSessionsData(db),
+    identities: createIdentitiesData(db),
     labs: createLabsData(db),
     workstations: createWorkstationsData(db),
     bookings: createBookingsData(db),

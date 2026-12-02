@@ -10,7 +10,7 @@ const { createData } = require('../src/data');
 test('opening a database applies the numbered migrations, once', () => {
   const db = openDatabase(':memory:');
   const names = db.prepare('SELECT name FROM schema_migrations ORDER BY name').all().map((r) => r.name);
-  assert.deepEqual(names, ['001_init.sql', '002_bookings.sql']);
+  assert.deepEqual(names, ['001_init.sql', '002_bookings.sql', '003_identities.sql']);
   assert.deepEqual(migrate(db), [], 'a second run applies nothing');
 });
 
@@ -20,7 +20,7 @@ test('a database file is created, with its folder, on the first start', () => {
     const file = join(dir, 'nested', 'test.db');
     openDatabase(file).close();
     const again = openDatabase(file);
-    assert.equal(again.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n, 2);
+    assert.equal(again.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n, 3);
     again.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
