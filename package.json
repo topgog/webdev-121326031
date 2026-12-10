@@ -9,6 +9,9 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/index.js",
     "test": "node --disable-warning=ExperimentalWarning --test",
+    "coverage:services": "node --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-exclude='test/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100",
+    "coverage:all": "node --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='test/**' --test-coverage-lines=80",
+    "coverage": "npm run coverage:services && npm run coverage:all",
     "mcp": "node mcp-server/server.js"
   },
   "repository": {
