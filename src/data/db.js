@@ -1,45 +1,94 @@
-// Opens the SQLite database and applies the numbered files in migrations/.
+// Opens the Postgres connection pool and applies the numbered files in migrations/.
 // The only code outside this folder that may know SQL exists is the migration files.
-const { DatabaseSync } = require('node:sqlite');
-const { mkdirSync, readdirSync, readFileSync } = require('node:fs');
-const { dirname, join } = require('node:path');
+const { Pool } = require('pg');
+const { readdirSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 const MIGRATIONS_DIR = join(__dirname, '..', '..', 'migrations');
+// Any fixed number will do. Two instances that start together take turns on it, so a migration never runs twice.
+const MIGRATION_LOCK = 482001;
+
+// The database cannot be used at start-up. The message is one sentence for the person who runs the app: no stack, no address.
+class DatabaseError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'DatabaseError';
+  }
+}
+
+// Runs one callback inside a transaction on one connection: COMMIT when it returns, ROLLBACK when it throws.
+// A connection that failed is thrown away instead of going back to the pool.
+async function inTransaction(pool, work) {
+  const client = await pool.connect();
+  let failure;
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    failure = error;
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release(failure);
+  }
+}
 
 // Runs every migration that has not run yet, each in its own transaction.
 // Returns the names it applied.
-function migrate(db, dir = MIGRATIONS_DIR) {
-  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    name       TEXT PRIMARY KEY,
-    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`);
-  const done = new Set(db.prepare('SELECT name FROM schema_migrations').all().map((row) => row.name));
-  const pending = readdirSync(dir)
-    .filter((file) => /^\d+_.+\.sql$/.test(file) && !done.has(file))
+async function migrate(pool, dir = MIGRATIONS_DIR) {
+  const files = readdirSync(dir)
+    .filter((file) => /^\d+_.+\.sql$/.test(file))
     .sort();
+  const applied = [];
 
-  for (const file of pending) {
-    db.exec('BEGIN');
+  for (const file of files) {
     try {
-      db.exec(readFileSync(join(dir, file), 'utf8'));
-      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
-      db.exec('COMMIT');
+      await inTransaction(pool, async (client) => {
+        await client.query('SELECT pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
+        await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+          name       TEXT PRIMARY KEY,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`);
+        const done = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [file]);
+        if (done.rowCount > 0) return;
+        await client.query(readFileSync(join(dir, file), 'utf8'));
+        await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
+        applied.push(file);
+      });
     } catch (error) {
-      db.exec('ROLLBACK');
-      throw new Error(`migration ${file} failed: ${error.message}`);
+      throw new DatabaseError(`migration ${file} failed: ${error.message}`);
     }
   }
-  return pending;
+  return applied;
 }
 
-// file is a path, or ':memory:' for a throwaway database (tests).
-function openDatabase(file) {
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA foreign_keys = ON');
-  db.exec('PRAGMA busy_timeout = 3000');
-  migrate(db);
-  return db;
+// connectionString is DATABASE_URL. schema is for tests: every connection then works inside that schema only.
+// A connection the server drops (Neon pauses an idle database) is logged and replaced, never a crash.
+async function openDatabase(connectionString, { schema, max = 10 } = {}) {
+  const pool = new Pool({
+    connectionString,
+    max,
+    connectionTimeoutMillis: 10_000, // a database that is waking up may need a few seconds
+    idleTimeoutMillis: 30_000, // shorter than the time after which Neon pauses an idle database
+    query_timeout: 15_000,
+    ...(schema ? { options: `-c search_path=${schema}` } : {}),
+  });
+  pool.on('error', (error) => console.error(`A database connection was lost: ${error.message}`));
+  try {
+    await pool.query('SELECT 1');
+  } catch (error) {
+    await pool.end().catch(() => {});
+    throw new DatabaseError(`the database cannot be reached: ${error.message}`);
+  }
+  try {
+    await migrate(pool);
+  } catch (error) {
+    await pool.end().catch(() => {});
+    throw error;
+  }
+  return pool;
 }
 
-module.exports = { openDatabase, migrate };
+module.exports = { openDatabase, migrate, inTransaction, DatabaseError };

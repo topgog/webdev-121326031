@@ -2,7 +2,7 @@
 // The fake clock in helpers.js says it is 2026-11-19 in Sofia.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, addUser, signIn } = require('./helpers');
+const { startApp, addUser, signIn, countRows } = require('./helpers');
 
 let t;
 let ana;
@@ -14,16 +14,16 @@ before(async () => {
   t = await startApp();
   await addUser(t.data, { email: 'ana@demo.test', password: 'ana-password', name: 'Ана' });
   await addUser(t.data, { email: 'boris@demo.test', password: 'boris-password', name: 'Борис' });
-  const lab = t.data.labs.create('Лаборатория А');
-  pcA1 = t.data.labs.addWorkstation(lab, 'PC-01');
-  pcA2 = t.data.labs.addWorkstation(lab, 'PC-02');
+  const lab = await t.data.labs.create('Лаборатория А');
+  pcA1 = await t.data.labs.addWorkstation(lab, 'PC-01');
+  pcA2 = await t.data.labs.addWorkstation(lab, 'PC-02');
   ana = await signIn(t.base, 'ana@demo.test', 'ana-password');
   boris = await signIn(t.base, 'boris@demo.test', 'boris-password');
 });
 after(() => t.close());
-beforeEach(() => t.db.prepare('DELETE FROM bookings').run());
+beforeEach(() => t.db.query('DELETE FROM bookings'));
 
-const rows = () => t.db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n;
+const rows = () => countRows(t.db, 'bookings');
 const grid = (cookie, query) => fetch(`${t.base}/api/availability${query}`, { headers: cookie ? { Cookie: cookie } : {} });
 const book = (cookie, workstationId, day, block) =>
   fetch(`${t.base}/api/bookings`, {
@@ -59,7 +59,7 @@ test('AC-15 without signing in the grid answers 401 and nothing changes', async 
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error.code, 'unauthenticated');
   assert.equal((await grid('sid=not-a-real-session', '?day=2026-11-20')).status, 401);
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('AC-15 a missing, malformed, repeated or past day answers 422 and nothing changes', async () => {
@@ -68,7 +68,7 @@ test('AC-15 a missing, malformed, repeated or past day answers 422 and nothing c
     assert.equal(response.status, 422, query);
     assert.equal((await response.json()).error.code, 'invalid_input');
   }
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('AC-15 today is still shown', async () => {

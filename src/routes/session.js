@@ -11,9 +11,9 @@ function readCookie(header, name) {
 
 // Puts the signed-in user (or null) on every request, so a route never reads a cookie itself.
 function sessionMiddleware(auth) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     req.sessionToken = readCookie(req.headers.cookie, COOKIE);
-    req.user = auth.authenticate(req.sessionToken);
+    req.user = await auth.authenticate(req.sessionToken);
     next();
   };
 }

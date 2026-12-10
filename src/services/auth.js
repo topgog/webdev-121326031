@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { ServiceError } = require('./errors');
-const { requireUser } = require('./guard');
+const { requireUser, isStorableText } = require('./guard');
 const { hashPassword, verifyPassword } = require('./password');
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,6 +17,7 @@ function createAuthService({ users, sessions, identities, now }) {
   async function login(email, password) {
     const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (
+      !isStorableText(normalized) ||
       !normalized.includes('@') ||
       normalized.length > MAX_EMAIL ||
       typeof password !== 'string' ||
@@ -26,7 +27,7 @@ function createAuthService({ users, sessions, identities, now }) {
       throw new ServiceError('invalid_input', 'Въведете имейл и парола.');
     }
 
-    const user = users.findByEmail(normalized);
+    const user = await users.findByEmail(normalized);
     const passwordOk = await verifyPassword(password, user ? user.password_hash : await dummyHash);
     if (!user || !passwordOk) {
       // the same sentence for both, so the form does not reveal which emails exist
@@ -37,50 +38,50 @@ function createAuthService({ users, sessions, identities, now }) {
   }
 
   // The same session whichever way the person proved who they are: a password or a provider.
-  function startSession(user) {
+  async function startSession(user) {
     const token = crypto.randomBytes(32).toString('base64url');
     const expiresAt = now() + SESSION_MS;
-    sessions.removeExpired(now());
-    sessions.create({ tokenHash: hashToken(token), userId: user.id, expiresAt });
+    await sessions.removeExpired(now());
+    await sessions.create({ tokenHash: hashToken(token), userId: user.id, expiresAt });
     return { token, expiresAt, user: publicUser(user) };
   }
 
   // Sign-in through a provider (Google). The profile is what the provider vouched for: { subject, email, emailVerified }.
   // A known provider account signs in as its user. A new one is linked to the existing account with the same email,
   // and only when the provider says it checked that email; it never creates an account and never adds a user row.
-  function signInWithProvider(provider, profile) {
+  async function signInWithProvider(provider, profile) {
     const { subject, email, emailVerified } = profile ?? {};
-    if (typeof subject !== 'string' || subject === '') {
+    if (!isStorableText(subject) || subject === '') {
       throw new ServiceError('oauth_failed', 'Входът с Google не успя. Опитайте отново.');
     }
 
-    let user = identities.findUser(provider, subject);
+    let user = await identities.findUser(provider, subject);
     if (!user) {
       if (emailVerified !== true) {
         throw new ServiceError('email_not_verified', 'Google не е потвърдил имейла на този акаунт.');
       }
       const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
-      user = normalized ? users.findByEmail(normalized) : undefined;
+      user = normalized && isStorableText(normalized) ? await users.findByEmail(normalized) : undefined;
       if (!user) {
         throw new ServiceError('no_account', 'Няма акаунт с този имейл. Влезте с парола или поискайте акаунт от персонала.');
       }
-      if (identities.subjectOf(user.id, provider) !== undefined) {
+      if ((await identities.subjectOf(user.id, provider)) !== undefined) {
         throw new ServiceError('already_linked', 'Към този акаунт вече е свързан друг Google акаунт.');
       }
-      identities.link(user.id, provider, subject);
+      await identities.link(user.id, provider, subject);
     }
     return startSession(user);
   }
 
   // The user behind a session token, or null. Never throws: "nobody" is a normal answer.
-  function authenticate(token) {
+  async function authenticate(token) {
     if (typeof token !== 'string') return null;
-    const row = sessions.findActive(hashToken(token), now());
+    const row = await sessions.findActive(hashToken(token), now());
     return row ? publicUser(row) : null;
   }
 
-  function logout(token) {
-    if (typeof token === 'string') sessions.remove(hashToken(token));
+  async function logout(token) {
+    if (typeof token === 'string') await sessions.remove(hashToken(token));
   }
 
   function currentUser(user) {

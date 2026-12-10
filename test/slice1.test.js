@@ -1,7 +1,7 @@
 // Slice 1 of SPEC.md: sign-in and the list of labs. Each acceptance criterion has a test with its id in the title.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, signIn } = require('./helpers');
+const { startApp, signIn, countRows } = require('./helpers');
 const { seedDemo } = require('../src/seed');
 
 let t;
@@ -60,11 +60,11 @@ test('AC-11 if a row is deleted from the labs table, the lab is gone from /labs 
   const before = await list();
   assert.equal(before.length, 2);
 
-  t.db.prepare('DELETE FROM labs WHERE id = ?').run(before[0].id);
+  await t.db.query('DELETE FROM labs WHERE id = $1', [before[0].id]);
 
   const after = await list();
   assert.deepEqual(after.map((lab) => lab.name), [before[1].name]);
-  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM workstations WHERE lab_id = ?').get(before[0].id).n, 0, 'its workstations went with it');
+  assert.equal((await t.db.query('SELECT COUNT(*)::int AS n FROM workstations WHERE lab_id = $1', [before[0].id])).rows[0].n, 0, 'its workstations went with it');
 });
 
 test('a signed-in visitor who opens /login is sent on to /labs, and / goes to /labs', async () => {

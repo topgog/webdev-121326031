@@ -1,7 +1,7 @@
 // Sign-in with Google through the real routes, with a fake Google. The rows of users and identities are what is checked.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, addUser } = require('./helpers');
+const { startApp, addUser, countRows } = require('./helpers');
 
 // A Google that answers with whatever profile the test sets. It records what it was asked.
 const google = {
@@ -22,15 +22,15 @@ before(async () => {
   await addUser(t.data, { email: 'ana@demo.test', password: 'ana-password', name: 'Ана' });
 });
 after(() => t.close());
-beforeEach(() => {
+beforeEach(async () => {
   google.profile = { subject: 'g-123', email: 'ana@demo.test', emailVerified: true };
   google.failure = null;
   google.asked = [];
-  t.db.prepare('DELETE FROM identities').run();
-  t.db.prepare('DELETE FROM sessions').run();
+  await t.db.query('DELETE FROM identities');
+  await t.db.query('DELETE FROM sessions');
 });
 
-const rows = (table) => t.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+const rows = (table) => countRows(t.db, table);
 const manual = { redirect: 'manual' };
 
 // Step 1 as a browser does it: follow nothing, keep the cookie and read the state out of the address.
@@ -79,8 +79,8 @@ test('AC-8 a user who registered with a password signs in with Google with the s
 
   const me = await (await fetch(`${t.base}/api/auth/me`, { headers: { Cookie: sid } })).json();
   assert.equal(me.user.email, 'ana@demo.test');
-  assert.equal(rows('users'), 1);
-  assert.equal(rows('identities'), 1);
+  assert.equal(await rows('users'), 1);
+  assert.equal(await rows('identities'), 1);
   assert.equal(google.asked.length, 1);
   assert.equal(google.asked[0].code, 'the-code');
 
@@ -93,7 +93,7 @@ test('AC-8 the same Google account signs in again as the same user, and the pass
     const { state, cookie } = await begin();
     assert.equal((await callback({ code: 'c', state }, cookie)).headers.get('location'), '/labs');
   }
-  assert.equal(rows('identities'), 1);
+  assert.equal(await rows('identities'), 1);
   const login = await fetch(`${t.base}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -115,7 +115,7 @@ test('a callback with no cookie, or a wrong state, goes back to /login with oaut
     assert.equal(sessionCookie(response), '');
   }
   assert.equal(google.asked.length, 0);
-  assert.equal(rows('sessions'), 0);
+  assert.equal(await rows('sessions'), 0);
 });
 
 test('every refusal goes back to /login with the code of the rule, no session and no new row', async () => {
@@ -133,9 +133,9 @@ test('every refusal goes back to /login with the code of the rule, no session an
     assert.equal(sessionCookie(response), '', code);
     google.failure = null;
   }
-  assert.equal(rows('users'), 1);
-  assert.equal(rows('identities'), 0);
-  assert.equal(rows('sessions'), 0);
+  assert.equal(await rows('users'), 1);
+  assert.equal(await rows('identities'), 0);
+  assert.equal(await rows('sessions'), 0);
 });
 
 test('a second Google account for a user who has one is refused with already_linked', async () => {
@@ -145,7 +145,7 @@ test('a second Google account for a user who has one is refused with already_lin
   flow = await begin();
   const response = await callback({ code: 'c', state: flow.state }, flow.cookie);
   assert.equal(response.headers.get('location'), '/login?google=already_linked');
-  assert.equal(rows('identities'), 1);
+  assert.equal(await rows('identities'), 1);
 });
 
 test('when Google sign-in is not set up, starting it goes back to /login with oauth_not_configured', async () => {

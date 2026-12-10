@@ -2,7 +2,7 @@
 // The fake clock says it is 2026-12-01 in Sofia.
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { openDatabase } = require('../src/data/db');
+const { openTestDatabase, countRows } = require('./helpers');
 const { createData } = require('../src/data');
 const { createBookingsService } = require('../src/services/bookings');
 const { createSuggestService, createGeminiClient, clientFromEnv, MAX_SENTENCE } = require('../src/services/suggest');
@@ -17,7 +17,7 @@ let pcA1;
 let pcA2;
 
 const student = (id, name) => ({ id, email: `${name}@demo.test`, name, role: 'student' });
-const rows = () => db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n;
+const rows = () => countRows(db, 'bookings');
 const rejects = (promise, code) => assert.rejects(promise, (error) => error.code === code);
 
 // A fake client that remembers what it was asked, and answers with whatever the test gives it.
@@ -33,15 +33,15 @@ function fake(answer) {
 }
 const service = (client, timeoutMs) => createSuggestService({ bookings, client, timeoutMs });
 
-beforeEach(() => {
-  db = openDatabase(':memory:');
+beforeEach(async () => {
+  db = await openTestDatabase();
   data = createData(db);
   bookings = createBookingsService({ bookings: data.bookings, workstations: data.workstations, now: () => Date.UTC(2026, 11, 1, 12, 0, 0) });
-  ana = student(data.users.create({ email: 'ana@demo.test', name: 'ana', passwordHash: 'x', role: 'student' }), 'ana');
-  boris = student(data.users.create({ email: 'boris@demo.test', name: 'boris', passwordHash: 'x', role: 'student' }), 'boris');
-  const lab = data.labs.create('Лаборатория А');
-  pcA1 = data.labs.addWorkstation(lab, 'PC-01');
-  pcA2 = data.labs.addWorkstation(lab, 'PC-02');
+  ana = student(await data.users.create({ email: 'ana@demo.test', name: 'ana', passwordHash: 'x', role: 'student' }), 'ana');
+  boris = student(await data.users.create({ email: 'boris@demo.test', name: 'boris', passwordHash: 'x', role: 'student' }), 'boris');
+  const lab = await data.labs.create('Лаборатория А');
+  pcA1 = await data.labs.addWorkstation(lab, 'PC-01');
+  pcA2 = await data.labs.addWorkstation(lab, 'PC-02');
 });
 
 test('AC-16 without a signed-in student the suggestion is unauthenticated, the model is not asked and nothing changes', async () => {
@@ -49,7 +49,7 @@ test('AC-16 without a signed-in student the suggestion is unauthenticated, the m
   await rejects(service(client).suggest(null, { sentence: 'тиха машина', day: DAY }), 'unauthenticated');
   await rejects(service(client).suggest(undefined), 'unauthenticated');
   assert.equal(client.calls.length, 0);
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('AC-16 an empty, blank, non-text or too long sentence is invalid_input, and the model is not asked', async () => {
@@ -59,7 +59,7 @@ test('AC-16 an empty, blank, non-text or too long sentence is invalid_input, and
   }
   await rejects(service(client).suggest(ana), 'invalid_input');
   assert.equal(client.calls.length, 0);
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('AC-16 a sentence of exactly the longest allowed length is accepted', async () => {
@@ -73,11 +73,11 @@ test('AC-16 a missing, malformed or past day is invalid_input, and the model is 
     await rejects(service(client).suggest(ana, { sentence: 'тиха машина', day }), 'invalid_input');
   }
   assert.equal(client.calls.length, 0);
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('a day with no workstation to offer is not_found, whatever the model would say', async () => {
-  const bare = createData(openDatabase(':memory:'));
+  const bare = createData(await openTestDatabase());
   const empty = createBookingsService({ bookings: bare.bookings, workstations: bare.workstations, now: () => Date.UTC(2026, 11, 1, 12, 0, 0) });
   const client = fake({ workstationId: 1, block: 1 });
   await rejects(createSuggestService({ bookings: empty, client }).suggest(ana, { sentence: 'тиха машина', day: DAY }), 'not_found');
@@ -85,7 +85,7 @@ test('a day with no workstation to offer is not_found, whatever the model would 
 });
 
 test('the model gets the trimmed sentence, the day and only the free slots, and nothing about the student', async () => {
-  bookings.book(boris, { workstationId: pcA1, day: DAY, block: 2 });
+  await bookings.book(boris, { workstationId: pcA1, day: DAY, block: 2 });
   const client = fake({ workstationId: pcA2, block: 2 });
   await service(client).suggest(ana, { sentence: '  тиха машина за трима  ', day: DAY });
 
@@ -107,7 +107,7 @@ test('AC-17 an answer that is one of the free slots is the suggestion, marked as
 });
 
 test('AC-17 a slot that is taken is refused, and the earliest free block is offered as the fallback', async () => {
-  bookings.book(boris, { workstationId: pcA1, day: DAY, block: 1 });
+  await bookings.book(boris, { workstationId: pcA1, day: DAY, block: 1 });
   const result = await service(fake({ workstationId: pcA1, block: 1 })).suggest(ana, { sentence: 'първия блок', day: DAY });
   assert.equal(result.source, 'fallback');
   assert.equal(result.reason, 'invalid_answer');
@@ -123,7 +123,7 @@ test('AC-17 an answer that is not a slot of the list at all is refused: no answe
 });
 
 test('AC-17 the fallback is the lowest block, and the first workstation in the list on a tie', async () => {
-  for (const block of [1, 2, 3]) bookings.book(ana, { workstationId: pcA1, day: DAY, block });
+  for (const block of [1, 2, 3]) await bookings.book(ana, { workstationId: pcA1, day: DAY, block });
   const result = await service(null).suggest(boris, { sentence: 'каквото и да е', day: DAY });
   assert.deepEqual([result.suggestion.workstationId, result.suggestion.block], [pcA2, 1]);
 
@@ -183,8 +183,8 @@ test('AC-18 a suggestion never books: the row count is unchanged for a model ans
   await service(fake({ workstationId: 999, block: 3 })).suggest(ana, { sentence: 'тиха машина', day: DAY });
   await service(null).suggest(ana, { sentence: 'тиха машина', day: DAY });
   await service({ suggest: () => Promise.reject(new Error('x')) }).suggest(ana, { sentence: 'тиха машина', day: DAY });
-  assert.equal(rows(), 0);
-  assert.deepEqual(bookings.listMine(ana), []);
+  assert.equal(await rows(), 0);
+  assert.deepEqual(await bookings.listMine(ana), []);
 });
 
 // ---- the real client, against a fake fetch --------------------------------------------------------

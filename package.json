@@ -23,7 +23,8 @@
   },
   "homepage": "https://github.com/topgog/webdev-121326031#readme",
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
   },
   "engines": {
     "node": ">=22.13.0"

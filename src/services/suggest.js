@@ -99,7 +99,7 @@ function createSuggestService({ bookings, client, timeoutMs = TIMEOUT_MS }) {
     if (text.length === 0 || text.length > MAX_SENTENCE) {
       throw new ServiceError('invalid_input', `Опишете какво търсите с до ${MAX_SENTENCE} символа.`);
     }
-    const slots = freeSlots(bookings.listFree(user, day)); // a bad or past day is refused here, with the same 422 as the grid
+    const slots = freeSlots(await bookings.listFree(user, day)); // a bad or past day is refused here, with the same 422 as the grid
     if (slots.length === 0) {
       throw new ServiceError('not_found', 'Няма свободни места за този ден.');
     }

@@ -4,16 +4,16 @@ const { Router } = require('express');
 function bookingsRoutes({ bookings }) {
   const router = Router();
 
-  router.get('/', (req, res) => {
-    res.json({ bookings: bookings.listMine(req.user) });
+  router.get('/', async (req, res) => {
+    res.json({ bookings: await bookings.listMine(req.user) });
   });
 
-  router.post('/', (req, res) => {
-    res.status(201).json({ booking: bookings.book(req.user, req.body ?? {}) });
+  router.post('/', async (req, res) => {
+    res.status(201).json({ booking: await bookings.book(req.user, req.body ?? {}) });
   });
 
-  router.delete('/:id', (req, res) => {
-    bookings.cancel(req.user, Number(req.params.id));
+  router.delete('/:id', async (req, res) => {
+    await bookings.cancel(req.user, Number(req.params.id));
     res.status(204).end();
   });
 

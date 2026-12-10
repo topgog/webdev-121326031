@@ -13,4 +13,12 @@ function requireStaff(user) {
   return user;
 }
 
-module.exports = { requireUser, requireStaff };
+// An id the database can hold: a whole number from 1 to the largest INTEGER. Anything else cannot belong to a row,
+// so a service answers "not found" without asking the database a question it cannot parse.
+const MAX_ID = 2147483647;
+const isId = (value) => Number.isInteger(value) && value >= 1 && value <= MAX_ID;
+
+// Text the database can store: PostgreSQL refuses a NUL character in text, and no real email or name has one.
+const isStorableText = (value) => typeof value === 'string' && !value.includes('\u0000');
+
+module.exports = { requireUser, requireStaff, isId, isStorableText };

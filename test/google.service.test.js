@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { openDatabase } = require('../src/data/db');
+const { openTestDatabase, countRows } = require('./helpers');
 const { createData } = require('../src/data');
 const { createAuthService } = require('../src/services/auth');
 const { createGoogleClient, createGoogleSignIn, clientFromEnv } = require('../src/services/google');
@@ -123,13 +123,13 @@ test('clientFromEnv gives no client unless the id, the secret and the public add
   assert.equal(url.searchParams.get('client_id'), 'id');
 });
 
-// ---- the flow: a fake client, the real auth service on an in-memory database ----
+// ---- the flow: a fake client, the real auth service on a PostgreSQL database of its own ----
 
 async function setup({ profile = { subject: 'g-123', email: 'ana@demo.test', emailVerified: true }, configured = true } = {}) {
-  const db = openDatabase(':memory:');
+  const db = await openTestDatabase();
   const data = createData(db);
   const auth = createAuthService({ users: data.users, sessions: data.sessions, identities: data.identities, now: () => NOW });
-  data.users.create({ email: 'ana@demo.test', name: 'Ана', passwordHash: await hashPassword('correct horse'), role: 'student' });
+  await data.users.create({ email: 'ana@demo.test', name: 'Ана', passwordHash: await hashPassword('correct horse'), role: 'student' });
   const asked = [];
   const client = {
     authorizationUrl: ({ state, codeChallenge }) => `https://accounts.example.test/auth?state=${state}&challenge=${codeChallenge}`,
@@ -169,7 +169,7 @@ test('AC-8 coming back with the state this browser started with and a code gives
   const session = await flow.complete({ query: { state, code: 'the-code' }, saved });
   assert.equal(session.user.email, 'ana@demo.test');
   assert.deepEqual(asked, [{ code: 'the-code', codeVerifier: verifier }]);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 1);
+  assert.equal(await countRows(db, 'users'), 1);
 });
 
 test('a state that is missing, different, or not text, or no saved state at all, is refused before Google is asked', async () => {
@@ -225,7 +225,7 @@ test('AC-8 what Google vouches for is judged by the account rules: an unverified
     const { flow, db } = await setup({ profile });
     const { saved } = flow.begin();
     await rejects(flow.complete({ query: { state: saved.split('.')[0], code: 'c' }, saved }), code);
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM identities').get().n, 0);
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 1);
+    assert.equal(await countRows(db, 'identities'), 0);
+    assert.equal(await countRows(db, 'users'), 1);
   }
 });

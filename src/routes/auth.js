@@ -16,8 +16,8 @@ function authRoutes({ auth, google, secure }) {
     res.json({ user: session.user });
   });
 
-  router.post('/logout', (req, res) => {
-    auth.logout(req.sessionToken);
+  router.post('/logout', async (req, res) => {
+    await auth.logout(req.sessionToken);
     res.clearCookie(COOKIE, cookieOptions({ secure }));
     res.status(204).end();
   });

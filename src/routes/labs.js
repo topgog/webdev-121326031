@@ -5,16 +5,16 @@ const { Router } = require('express');
 function labsRoutes({ labs }) {
   const router = Router();
 
-  router.get('/', (req, res) => {
-    res.json({ labs: labs.listLabs(req.user) });
+  router.get('/', async (req, res) => {
+    res.json({ labs: await labs.listLabs(req.user) });
   });
 
-  router.post('/', (req, res) => {
-    res.status(201).json({ lab: labs.addLab(req.user, req.body ?? {}) });
+  router.post('/', async (req, res) => {
+    res.status(201).json({ lab: await labs.addLab(req.user, req.body ?? {}) });
   });
 
-  router.post('/:id/workstations', (req, res) => {
-    res.status(201).json({ workstation: labs.addWorkstation(req.user, Number(req.params.id), req.body ?? {}) });
+  router.post('/:id/workstations', async (req, res) => {
+    res.status(201).json({ workstation: await labs.addWorkstation(req.user, Number(req.params.id), req.body ?? {}) });
   });
 
   return router;

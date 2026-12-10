@@ -2,7 +2,7 @@
 // The fake clock in helpers.js says it is 2026-11-19 in Sofia.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, addUser, signIn } = require('./helpers');
+const { startApp, addUser, signIn, countRows } = require('./helpers');
 
 let t;
 let ana;
@@ -15,19 +15,19 @@ before(async () => {
   const client = { suggest: async (request) => { asked += 1; return behave(request); } };
   t = await startApp({ suggestClient: client });
   await addUser(t.data, { email: 'ana@demo.test', password: 'ana-password', name: 'Ана' });
-  const lab = t.data.labs.create('Лаборатория А');
-  pcA1 = t.data.labs.addWorkstation(lab, 'PC-01');
-  pcA2 = t.data.labs.addWorkstation(lab, 'PC-02');
+  const lab = await t.data.labs.create('Лаборатория А');
+  pcA1 = await t.data.labs.addWorkstation(lab, 'PC-01');
+  pcA2 = await t.data.labs.addWorkstation(lab, 'PC-02');
   ana = await signIn(t.base, 'ana@demo.test', 'ana-password');
 });
 after(() => t.close());
-beforeEach(() => {
-  t.db.prepare('DELETE FROM bookings').run();
+beforeEach(async () => {
+  await t.db.query('DELETE FROM bookings');
   asked = 0;
   behave = async () => ({ workstationId: pcA2, block: 4 });
 });
 
-const rows = () => t.db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n;
+const rows = () => countRows(t.db, 'bookings');
 const suggest = (cookie, body, raw) =>
   fetch(`${t.base}/api/suggestions`, {
     method: 'POST',
@@ -61,9 +61,9 @@ test('AC-17 a model that fails, or points at a slot that is taken, gives the ear
 });
 
 test('AC-18 asking for a suggestion adds no booking, and the suggestion is not in the list of bookings', async () => {
-  const before = rows();
+  const before = await rows();
   assert.equal((await suggest(ana, { sentence: 'тиха машина', day: '2026-11-20' })).status, 200);
-  assert.equal(rows(), before);
+  assert.equal(await rows(), before);
   const mine = await (await fetch(`${t.base}/api/bookings`, { headers: { Cookie: ana } })).json();
   assert.deepEqual(mine.bookings, []);
 });
@@ -73,7 +73,7 @@ test('AC-16 without signing in the suggestion answers 401, the model is not aske
   assert.equal(response.status, 401);
   assert.equal((await suggest('sid=not-a-real-session', { sentence: 'тиха машина', day: '2026-11-20' })).status, 401);
   assert.equal(asked, 0);
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('AC-16 an empty or too long sentence, a missing, malformed or past day answers 422, the model is not asked', async () => {
@@ -93,7 +93,7 @@ test('AC-16 an empty or too long sentence, a missing, malformed or past day answ
     assert.equal((await response.json()).error.code, 'invalid_input');
   }
   assert.equal(asked, 0);
-  assert.equal(rows(), 0);
+  assert.equal(await rows(), 0);
 });
 
 test('a body that is not a JSON object answers 400 and the model is not asked', async () => {

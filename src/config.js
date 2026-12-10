@@ -34,8 +34,12 @@ function loadConfig(env) {
     if (!Number.isInteger(port) || port < 1 || port > 65535) problems.push('PORT must be a whole number from 1 to 65535');
   }
 
-  // Required where the app really runs; in development the local database file is used.
-  if (production && !text('DATABASE_URL')) problems.push('DATABASE_URL is required in production');
+  // The database is PostgreSQL in development and in production alike, so the address is always required.
+  const databaseUrl = text('DATABASE_URL');
+  if (databaseUrl === '') problems.push('DATABASE_URL is required');
+  else if (!/^postgres(ql)?:\/\//.test(databaseUrl)) {
+    problems.push('DATABASE_URL must be a PostgreSQL address that starts with postgres:// or postgresql://');
+  }
   if (production && !text('PUBLIC_BASE_URL')) problems.push('PUBLIC_BASE_URL is required in production');
   if (text('PUBLIC_BASE_URL') && !isWebAddress(text('PUBLIC_BASE_URL'))) {
     problems.push('PUBLIC_BASE_URL must be an address that starts with http:// or https://');
@@ -55,7 +59,7 @@ function loadConfig(env) {
   const notes = [];
   if (!(googleId && googleSecret)) notes.push('Google sign-in is off: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not set.');
   if (!text('GEMINI_API_KEY')) notes.push('The model is off: GEMINI_API_KEY is not set, so suggestions use the fallback rule.');
-  return { production, port, notes };
+  return { production, port, databaseUrl, notes };
 }
 
 module.exports = { loadConfig, ConfigError };

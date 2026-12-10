@@ -1,5 +1,5 @@
 const { ServiceError } = require('./errors');
-const { requireUser } = require('./guard');
+const { requireUser, isId } = require('./guard');
 
 const MAX_UPCOMING = 3; // a student may hold at most this many bookings from today on
 const BLOCKS = 6; // blocks are numbered 1 to BLOCKS
@@ -18,7 +18,7 @@ const sofiaDay = (nowMs) => new Date(nowMs).toLocaleDateString('sv-SE', { timeZo
 function createBookingsService({ bookings, workstations, now }) {
   const today = () => sofiaDay(now());
 
-  function book(user, { workstationId, day, block }) {
+  async function book(user, { workstationId, day, block }) {
     requireUser(user);
 
     if (!Number.isInteger(workstationId) || !Number.isInteger(block) || block < 1 || block > BLOCKS || typeof day !== 'string' || !isRealDay(day)) {
@@ -28,12 +28,12 @@ function createBookingsService({ bookings, workstations, now }) {
       throw new ServiceError('invalid_input', 'Не може да се резервира за ден в миналото.');
     }
 
-    const workstation = workstations.findById(workstationId);
+    const workstation = isId(workstationId) ? await workstations.findById(workstationId) : undefined;
     if (!workstation) {
       throw new ServiceError('not_found', 'Няма такава работна станция.');
     }
 
-    const result = bookings.insertWithinLimit({ userId: user.id, workstationId, day, block, today: today(), limit: MAX_UPCOMING });
+    const result = await bookings.insertWithinLimit({ userId: user.id, workstationId, day, block, today: today(), limit: MAX_UPCOMING });
     if (result.status === 'limit') {
       throw new ServiceError('limit_reached', `Имате вече ${MAX_UPCOMING} предстоящи резервации. Отменете една, за да резервирате нова.`);
     }
@@ -44,31 +44,31 @@ function createBookingsService({ bookings, workstations, now }) {
   }
 
   // Only the owner may cancel: a booking that exists but is somebody else's is a 403, not a 404.
-  function cancel(user, id) {
+  async function cancel(user, id) {
     requireUser(user);
-    const booking = Number.isInteger(id) ? bookings.findById(id) : undefined;
+    const booking = isId(id) ? await bookings.findById(id) : undefined;
     if (!booking) {
       throw new ServiceError('not_found', 'Няма такава резервация.');
     }
     if (booking.user_id !== user.id) {
       throw new ServiceError('forbidden', 'Можете да отменяте само собствените си резервации.');
     }
-    bookings.remove(id);
+    await bookings.remove(id);
   }
 
-  function listMine(user) {
+  async function listMine(user) {
     requireUser(user);
     return bookings.listUpcomingByUser(user.id, today());
   }
 
   // What the booking form offers to choose from.
-  function listWorkstations(user) {
+  async function listWorkstations(user) {
     requireUser(user);
     return workstations.listAll();
   }
 
   // For one day: every workstation with its blocks 1 to BLOCKS, each free or taken.
-  function listFree(user, day) {
+  async function listFree(user, day) {
     requireUser(user);
     if (typeof day !== 'string' || !isRealDay(day)) {
       throw new ServiceError('invalid_input', 'Изберете ден във формат ГГГГ-ММ-ДД.');
@@ -76,8 +76,8 @@ function createBookingsService({ bookings, workstations, now }) {
     if (day < today()) {
       throw new ServiceError('invalid_input', 'Не може да се гледа за ден в миналото.');
     }
-    const taken = new Set(bookings.takenOn(day).map((t) => `${t.workstationId}:${t.block}`));
-    return workstations.listAll().map((w) => ({
+    const taken = new Set((await bookings.takenOn(day)).map((t) => `${t.workstationId}:${t.block}`));
+    return (await workstations.listAll()).map((w) => ({
       workstationId: w.id,
       workstation: w.name,
       lab: w.lab,

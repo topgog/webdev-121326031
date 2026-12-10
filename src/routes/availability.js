@@ -4,9 +4,9 @@ const { Router } = require('express');
 function availabilityRoutes({ bookings }) {
   const router = Router();
 
-  router.get('/', (req, res) => {
+  router.get('/', async (req, res) => {
     const { day } = req.query;
-    res.json({ day, workstations: bookings.listFree(req.user, day) });
+    res.json({ day, workstations: await bookings.listFree(req.user, day) });
   });
 
   return router;
