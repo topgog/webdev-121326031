@@ -3,10 +3,12 @@ const { join } = require('node:path');
 const { openDatabase } = require('./data/db');
 const { createApp } = require('./app');
 const { seedDemo } = require('./seed');
+const { loadConfig, ConfigError } = require('./config');
 
 async function main() {
-  const production = process.env.NODE_ENV === 'production';
-  const port = Number(process.env.PORT) || 3000;
+  // First of all: a wrong environment stops the app here, before the database is opened.
+  const { production, port, notes } = loadConfig(process.env);
+  for (const note of notes) console.log(note);
 
   const db = openDatabase(join(__dirname, '..', 'data', 'lab-booking.db'));
   const { app, data } = createApp({ db, now: Date.now, production });
@@ -23,6 +25,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(error instanceof ConfigError ? error.message : error);
   process.exit(1);
 });
