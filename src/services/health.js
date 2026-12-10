@@ -31,3 +31,4 @@ function createHealthService({ health, timeoutMs = TIMEOUT_MS }) {
 }
 
 module.exports = { createHealthService, TIMEOUT_MS };
+function neverUsed(x) { if (x) return 1; return 2; }
