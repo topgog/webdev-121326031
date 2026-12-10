@@ -5,8 +5,10 @@ const { createAuthService } = require('./services/auth');
 const { createLabsService } = require('./services/labs');
 const { createBookingsService } = require('./services/bookings');
 const { createSuggestService, clientFromEnv } = require('./services/suggest');
+const { createHealthService } = require('./services/health');
 const { createGoogleSignIn, clientFromEnv: googleClientFromEnv } = require('./services/google');
 const { sessionMiddleware } = require('./routes/session');
+const { healthRoutes } = require('./routes/health');
 const { authRoutes } = require('./routes/auth');
 const { labsRoutes } = require('./routes/labs');
 const { bookingsRoutes } = require('./routes/bookings');
@@ -28,6 +30,7 @@ function createApp({ db, now = Date.now, production = false, suggestClient = cli
   const labs = createLabsService({ labs: data.labs });
   const bookings = createBookingsService({ bookings: data.bookings, workstations: data.workstations, now });
   const suggest = createSuggestService({ bookings, client: suggestClient });
+  const health = createHealthService({ health: data.health });
 
   const app = express();
   app.disable('x-powered-by');
@@ -41,6 +44,9 @@ function createApp({ db, now = Date.now, production = false, suggestClient = cli
     });
     next();
   });
+
+  // Before the session check and the body parser: the platform's question needs neither a cookie nor a body.
+  app.use(healthRoutes({ health }));
 
   app.use('/assets', express.static(join(__dirname, 'web', 'assets'), { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   app.use(express.json({ limit: '10kb' }));
@@ -57,7 +63,7 @@ function createApp({ db, now = Date.now, production = false, suggestClient = cli
   app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Няма такава страница.' } }));
   app.use(errorHandler);
 
-  return { app, data, services: { auth, labs, bookings, suggest, google } };
+  return { app, data, services: { auth, labs, bookings, suggest, google, health } };
 }
 
 module.exports = { createApp };
