@@ -40,7 +40,7 @@ function send(reply) {
 }
 
 // Decide what to answer. Return the reply, or null to answer nothing.
-function handle(msg) {
+async function handle(msg) {
   if (msg.method === 'initialize') {
     return {
       jsonrpc: '2.0',
@@ -77,7 +77,7 @@ function handle(msg) {
         : 'No lecture matches "' + args.keyword + '".';
       return textResult(msg.id, text, false);
     }
-    const projectResult = project.call(name, args);
+    const projectResult = await project.call(name, args);
 if (projectResult) return textResult(msg.id, projectResult.text, projectResult.isError);
     // A tool we never offered: the message itself is wrong, so it is a protocol error.
     return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: 'Unknown tool: ' + name } };
@@ -91,8 +91,8 @@ if (projectResult) return textResult(msg.id, projectResult.text, projectResult.i
 
 const lines = readline.createInterface({ input: process.stdin });
 
-lines.on('line', (line) => {
+lines.on('line', async (line) => {
   console.error('got: ' + line);
-  const reply = handle(JSON.parse(line));
+  const reply = await handle(JSON.parse(line));
   if (reply) send(reply);
 });
