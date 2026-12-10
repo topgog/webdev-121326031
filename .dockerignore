@@ -1,0 +1,22 @@
+# Nothing in this list is copied into the image.
+# The Dockerfile copies only src/ and migrations/ by name; this keeps the rest out of the build context too.
+.git
+.github
+.devcontainer
+.vscode
+.gemini
+node_modules
+coverage
+
+# secrets and local config: never in an image
+.env
+.env.*
+!.env.example
+
+# not needed to run the app
+test
+checks
+docs
+mcp-server
+*.md
+*.patch
