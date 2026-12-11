@@ -13,10 +13,10 @@ the text is readable, and nothing jumps around while it loads.
 
 - [x] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
   - how I checked: `grep -n "^\s*--" src/web/assets/styles.css` показа `--space-1` до `--space-7` (редове 3–9) и `--text-sm`, `--text-base`, `--text-lg`, `--text-xl` (редове 11–14); размерите в CSS идват от тях.
-- [ ] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
-  - how I checked:
-- [ ] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
-  - how I checked:
+- [x] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
+  - how I checked: На живия сайт, `/bookings` и `/labs`, Chrome DevTools → режим за устройства (Ctrl+Shift+M), ширина 380, 768 и 1280 px (11.12.2026). Гледах на око за хоризонтален скрол, отрязан или застъпващ се текст и дали полетата и бутоните се ползват: всичко изглеждаше наред. Не съм мерил с инструмент.
+- [x] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
+  - how I checked: Chrome Lighthouse → Performance на `/bookings` на живия сайт (11.12.2026): Cumulative Layout Shift = 0.
 
 ## The four states, on every screen
 
@@ -50,15 +50,15 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 - [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
   - how I checked: На `/bookings` в живия сайт избрах ден, написах заявка, включих Network → Slow 4G и натиснах „Предложи“: бутонът стана „Търсене…“ и под него се появи сива карта, докато чаках отговора (11.12.2026). Тествано е с изключен модел (резервният път), не с реален отговор на доставчика.
-- [ ] **It shows when it failed,** and the rest of the screen still works.
-  - how I checked:
+- [x] **It shows when it failed,** and the rest of the screen still works.
+  - how I checked: На 11.12.2026 около 21:02 зададох за малко фалшив `GEMINI_API_KEY` в Render, избрах ден, написах „тиха машина“ и натиснах „Предложи“ на `/bookings` на живия сайт. Картата показа „Резервен вариант: най-ранният свободен блок (моделът не е достъпен в момента)“, а страницата остана използваема. После изтрих ключа и пак видях „(моделът не е настроен)“. Причините „таймаут“ и „претоварване“ (429) не съм ги виждал на екран, само в кода (`bookings.js`, редове 243–247) и в тестовете.
 - [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
   - how I checked: На живия сайт, `/bookings`, блок „Предложение“: резултатът е карта с лаборатория и станция, а под нея пише „Резервен вариант: най-ранният свободен блок (моделът не е настроен).“ и има бутон „Потвърди и резервирай“. Нищо не се резервира, докато не го натисна (11.12.2026). С включен модел текстът в кода е „Предложено от модела.“, но него не съм виждал на екрана.
 
 ## Decisions
 
-- [ ] **Dark mode, or a written decision not to have one.**
-  - what I decided and why:
+- [x] **Dark mode, or a written decision not to have one.**
+  - what I decided and why: Няма тъмен режим. Не е нужен за лабораторията (решение от 11.12.2026).
 
 ## Evidence
 
