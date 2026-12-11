@@ -48,12 +48,12 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 ## The model feature
 
-- [ ] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked:
+- [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
+  - how I checked: На `/bookings` в живия сайт избрах ден, написах заявка, включих Network → Slow 4G и натиснах „Предложи“: бутонът стана „Търсене…“ и под него се появи сива карта, докато чаках отговора (11.12.2026). Тествано е с изключен модел (резервният път), не с реален отговор на доставчика.
 - [ ] **It shows when it failed,** and the rest of the screen still works.
   - how I checked:
-- [ ] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
-  - how I checked:
+- [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
+  - how I checked: На живия сайт, `/bookings`, блок „Предложение“: резултатът е карта с лаборатория и станция, а под нея пише „Резервен вариант: най-ранният свободен блок (моделът не е настроен).“ и има бутон „Потвърди и резервирай“. Нищо не се резервира, докато не го натисна (11.12.2026). С включен модел текстът в кода е „Предложено от модела.“, но него не съм виждал на екрана.
 
 ## Decisions
 
