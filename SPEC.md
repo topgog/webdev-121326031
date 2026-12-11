@@ -66,6 +66,12 @@ One request: POST /api/bookings, followed through every layer.
 MCP: `mcp-server/server.js` регистрира `find_lecture` и `search_lectures` (те четат директно `lectures.json`) и четири от инструментите в `SPEC.md` (те викат `src/services` през `mcp-server/tools.js`). Инструментът `suggest_slot` още не е реализиран.
 Mismatch: src/seed.js calls the data layer directly when creating demo users, labs and workstations, where the layering says data access should go through the service layer. (Left as it is because seeding is a development-only initialization task, not a user request.)
 
+| Screen | Rendered | Why | While the data is on its way |
+|---|---|---|---|
+| Login | on the server | The form is delivered as ready-made HTML, and the server decides whether to show it or redirect an already signed-in user. | The login form is displayed immediately; the request is sent only after submission. |
+| Labs (including staff forms) | in the browser | JavaScript renders the current lab data and displays staff forms according to the user's role without reloading the page. SEO is not needed for this protected screen. | Two grey skeleton cards and a screen-reader loading message. Staff forms appear after the user's role is received. |
+| My bookings | in the browser | Personal bookings and availability change frequently. Browser rendering allows updates without a full page reload, although the initial data requires additional requests. | Grey skeleton rows and “Зареждане на резервациите…”. Bookings and workstations load in parallel. The available slots section displays “Изберете ден…” until a day is selected. |
+
 
 ## Acceptance criteria
 
