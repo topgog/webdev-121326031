@@ -64,3 +64,25 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 <!-- Screenshots of at least the four states of one screen, and of the model feature
      thinking and failing. A link to them is enough; they do not have to be in the repo. -->
+
+Екран „Моите резервации“ (`/bookings`) на живия сайт, снимано на 11.12.2026.
+
+- Зареждане (Slow 4G, презареждане): полето за станция показва „Зареждане…“, а на мястото на резервациите има две сиви карти.
+
+  ![the loading state](ui/loading.png)
+
+- Празно състояние (след отмяна на резервацията): „Нямате предстоящи резервации“ и указание какво да се направи.
+
+  ![the empty state](ui/empty.png)
+
+- Успех: зелено съобщение „Готово: резервирахте PC-01 (Тест устойчивост) за 2026-12-23, блок 1.“
+
+  ![the success state](ui/success.png)
+
+- Грешка (Network → Offline): червено съобщение „Грешка: няма връзка със сървъра. Проверете интернет връзката и опитайте отново.“ Формата остава попълнена.
+
+  ![the error state](ui/error.png)
+
+- Моделът: заявка „тиха машина“ при изключен модел дава карта с резервен вариант, обозначен като такъв („моделът не е настроен“), и бутон „Потвърди и резервирай“. Снимки на „Търсене…“ и на провалено извикване на модела няма.
+
+  ![the model suggestion card](ui/model.png)
