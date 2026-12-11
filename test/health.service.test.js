@@ -43,3 +43,12 @@ test('a database that answers late, after the limit, is not an unhandled error',
   assert.equal(answer.database, 'down');
   await new Promise((resolve) => setTimeout(resolve, 120)); // the late failure arrives; the test runner would report it if nobody handled it
 });
+
+test('ready logs the reasons inside an error that has no message of its own', async (context) => {
+  const logged = [];
+  context.mock.method(console, 'error', (...args) => logged.push(args.join(' ')));
+  await ready(async () => {
+    throw new AggregateError([new Error('connect ECONNREFUSED ::1:5433'), new Error('connect ECONNREFUSED 127.0.0.1:5433')]);
+  });
+  assert.match(logged[0], /ECONNREFUSED ::1:5433; connect ECONNREFUSED 127\.0\.0\.1:5433/);
+});

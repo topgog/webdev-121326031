@@ -3,6 +3,7 @@
 const { Pool } = require('pg');
 const { readdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { describeError } = require('../reason');
 
 const MIGRATIONS_DIR = join(__dirname, '..', '..', 'migrations');
 // Any fixed number will do. Two instances that start together take turns on it, so a migration never runs twice.
@@ -75,12 +76,12 @@ async function openDatabase(connectionString, { schema, max = 10 } = {}) {
     query_timeout: 15_000,
     ...(schema ? { options: `-c search_path=${schema}` } : {}),
   });
-  pool.on('error', (error) => console.error(`A database connection was lost: ${error.message}`));
+  pool.on('error', (error) => console.error(`A database connection was lost: ${describeError(error)}`));
   try {
     await pool.query('SELECT 1');
   } catch (error) {
     await pool.end().catch(() => {});
-    throw new DatabaseError(`the database cannot be reached: ${error.message}`);
+    throw new DatabaseError(`the database cannot be reached: ${describeError(error)}`);
   }
   try {
     await migrate(pool);

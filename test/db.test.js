@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { Pool } = require('pg');
 const { openDatabase, migrate } = require('../src/data/db');
 const { createData } = require('../src/data');
 const { openTestDatabase, terminateConnection } = require('./helpers');
@@ -38,6 +39,16 @@ test('a migration that fails is rolled back completely and reported by name', as
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a database that nothing answers on IPv6 or IPv4 still says why, though Node gives that error no message of its own', async (context) => {
+  context.mock.method(Pool.prototype, 'query', async () => {
+    throw new AggregateError([new Error('connect ECONNREFUSED ::1:5433'), new Error('connect ECONNREFUSED 127.0.0.1:5433')]);
+  });
+  await assert.rejects(openDatabase('postgres://someone:hunter2@localhost:5433/nothing'), (error) => {
+    assert.match(error.message, /^the database cannot be reached: connect ECONNREFUSED ::1:5433; connect ECONNREFUSED 127\.0\.0\.1:5433$/);
+    return true;
+  });
 });
 
 test('a database that cannot be reached is one sentence that does not contain the password', async () => {

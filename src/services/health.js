@@ -1,3 +1,5 @@
+const { describeError } = require('../reason');
+
 const TIMEOUT_MS = 2000;
 
 // Two questions with two different costs.
@@ -19,7 +21,7 @@ function createHealthService({ health, timeoutMs = TIMEOUT_MS }) {
       await Promise.race([health.ping(), limit]);
       answer = { status: 'ok', database: 'ok' };
     } catch (error) {
-      console.error(`Health check: the database did not answer (${error.message})`);
+      console.error(`Health check: the database did not answer (${describeError(error)})`);
       answer = { status: 'unavailable', database: 'down' };
     } finally {
       clearTimeout(timer);
