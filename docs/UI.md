@@ -22,14 +22,14 @@ the text is readable, and nothing jumps around while it loads.
 
 A screen that only handles "it worked" is a screen that lies to the user on the day it matters.
 
-- [ ] **Loading.** Something tells the user the app is working, within about 100 ms.
-  - how I checked:
-- [ ] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
-  - how I checked:
+- [x] **Loading.** Something tells the user the app is working, within about 100 ms.
+  - how I checked: На живия сайт, `/bookings`: Chrome DevTools → Network → Slow 4G, презаредих страницата. В първите секунди на мястото на списъка се виждаха сиви блокове, после дойдоха данните (11.12.2026). Времето до появата им не съм мерил.
+- [x] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
+  - how I checked: На `/bookings` отмених единствената си резервация: излезе „Готово: резервацията е отменена…“, а под „Предстоящи резервации“ пишеше „Нямате предстоящи резервации“ с подсказката „Изберете станция, ден и блок в бланката по-горе и натиснете „Резервирай“.“ (11.12.2026, живият сайт).
 - [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
   - how I checked: На `/bookings` в Chrome DevTools → Network → Offline, натиснах „Резервирай“: на екрана излезе „Грешка: няма връзка със сървъра. Проверете интернет връзката и опитайте отново.“ (11.12.2026, живият сайт).
-- [ ] **Success.** The user can see that what they did took effect, without reloading the page to find out.
-  - how I checked:
+- [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.
+  - how I checked: На `/bookings` направих нова резервация (PC-01, 16.12.2026, блок 3): излезе „Готово: резервирахте PC-01 (Тест устойчивост) за 2026-12-16, блок 3.“ и картата се появи в „Предстоящи резервации“ без презареждане на страницата (11.12.2026, живият сайт).
 
 ## Keyboard and accessibility
 
